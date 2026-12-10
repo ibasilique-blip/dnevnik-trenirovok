@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { ExerciseLog, Session } from "../types";
-import { bestEpley, findSlot, formatNum, sessionVolume, sideTotals, tagLabel, topSetWeight } from "../logic";
+import { bestEpley, findSlot, formatNum, sessionVolume, sideTotals, topSetWeight } from "../logic";
 import { LineChart, TopBar } from "../parts";
 
 type Mode = "weight" | "e1rm" | "volume" | "reps" | "sides";
@@ -21,7 +21,6 @@ export function ProgressScreen() {
   return (
     <div>
       <h1 className="display">Прогресс</h1>
-      <p className="meta">Вес верхнего подхода, оценка 1ПМ и объём. Одно движение в разных тренировках считается отдельно.</p>
       {program.workouts.map((workout) => (
         <section key={workout.id}>
           <h2 className="section-title">{workout.name}</h2>
@@ -32,12 +31,8 @@ export function ProgressScreen() {
               <button key={slot.id} type="button" className="row-btn" onClick={() => nav.push({ name: "chart", slotId: slot.id })}>
                 <span>
                   <strong>{slot.name}</strong>
-                  <small>
-                    {top != null ? `${slot.loadMode === "assisted" ? "помощь " : ""}${formatNum(top)} кг` : "ещё нет записи"}
-                    {slot.coachTag ? ` · ${tagLabel(slot.coachTag)}` : ""}
-                    {slot.unilateral ? " · левая/правая" : ""}
-                  </small>
                 </span>
+                <span className="num">{top != null ? formatNum(top) : "—"}</span>
               </button>
             );
           })}
@@ -83,7 +78,7 @@ export function ChartScreen({ slotId }: { slotId: string }) {
     mode === "sides"
       ? [
           { id: "l", name: "Левая", color: "#ff5a1f", points: points((log) => sideTotals(log)?.left ?? null) },
-          { id: "r", name: "Правая", color: "#7eb6ff", points: points((log) => sideTotals(log)?.right ?? null) },
+          { id: "r", name: "Правая", color: "#f4f4f5", points: points((log) => sideTotals(log)?.right ?? null) },
         ]
       : [
           {
@@ -111,14 +106,11 @@ export function ChartScreen({ slotId }: { slotId: string }) {
   return (
     <div>
       <TopBar title="График" onBack={() => nav.pop()} />
-      <h1 className="display" style={{ fontSize: 26 }}>
-        {name}
-      </h1>
-      {namesDiffer && <p className="hint">История включает упражнение до замены.</p>}
+      <h1 className="session-name">{name}</h1>
+      {namesDiffer && <p className="meta">Было другое имя.</p>}
       {found && (
-        <p className="meta">
-          Сейчас в плане: {formatNum(found.slot.weight)} кг · шаг {formatNum(found.slot.increment)}
-          {found.slot.unilateral ? " · прогрессия по слабой стороне" : ""}
+        <p className="target">
+          {formatNum(found.slot.weight)} кг · шаг {formatNum(found.slot.increment)}
         </p>
       )}
       <div className="seg" role="tablist">
@@ -140,21 +132,13 @@ export function ChartScreen({ slotId }: { slotId: string }) {
         </button>
         {unilateral && (
           <button type="button" className={mode === "sides" ? "on" : ""} onClick={() => setMode("sides")}>
-            Левая / правая
+            Стороны
           </button>
         )}
       </div>
       <LineChart
         series={series}
-        caption={
-          mode0 === "assisted" && mode === "weight"
-            ? "Меньше килограмм помощи — тяжелее."
-            : unilateral && mode === "sides"
-              ? "Цель — подтянуть левую к правой."
-              : mode === "e1rm"
-                ? "Оценка по Эпли: вес × (1 + повторы / 30)."
-                : undefined
-        }
+        caption={undefined}
       />
     </div>
   );

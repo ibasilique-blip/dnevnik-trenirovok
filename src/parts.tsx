@@ -3,7 +3,7 @@ import type { CoachTag, ExerciseLog, ExerciseSlot, LoadMode, MuscleId, MuscleMap
 import { MUSCLE_LABELS } from "./types";
 import { AnatomyMap } from "./anatomy";
 import { formatNum, formatRepRange, parseDecimal, slotLabel, tagLabel } from "./logic";
-import { IconCheck, IconChevron, IconUp } from "./icons";
+import { IconChevron } from "./icons";
 
 export function formatWhen(ts: number): string {
   return new Date(ts).toLocaleString("ru-RU", {
@@ -16,12 +16,7 @@ export function formatWhen(ts: number): string {
 
 export function Tag({ tag }: { tag: CoachTag | null }) {
   if (!tag) return null;
-  return (
-    <span className={`tag tag-${tag}`}>
-      {tag === "increase" ? <IconUp width="14" height="14" /> : <IconCheck width="14" height="14" />}
-      {tagLabel(tag)}
-    </span>
-  );
+  return <span className="word">{tagLabel(tag)}</span>;
 }
 
 export function DecimalInput({
@@ -68,9 +63,9 @@ export function DecimalInput({
   );
 }
 
-export function RirPicker({ value, onChange }: { value: number | null; onChange: (n: number) => void }) {
+export function RirPicker({ value, onChange, label = "Запас повторов" }: { value: number | null; onChange: (n: number) => void; label?: string }) {
   return (
-    <div className="rir" role="group" aria-label="Запас повторов">
+    <div className="rir" role="group" aria-label={label}>
       {[0, 1, 2, 3, 4].map((n) => (
         <button key={n} type="button" className={value === n ? "on" : ""} aria-pressed={value === n} onClick={() => onChange(n)}>
           {n === 4 ? "4+" : n}
@@ -157,7 +152,7 @@ export function LineChart({
 }) {
   const grad = useId();
   const all = series.flatMap((s) => s.points);
-  if (!all.length) return <p className="empty">Пока нет точек. Запишите тренировку — график появится здесь.</p>;
+  if (!all.length) return <p className="empty">Нет записей.</p>;
   const w = 360;
   const h = 210;
   const pad = { l: 40, r: 14, t: 16, b: 28 };

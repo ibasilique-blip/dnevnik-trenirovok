@@ -33,10 +33,12 @@ export function App() {
   }
   const tabbed = TABS.includes(route.name);
   const docked = route.name === "workout" || route.name === "libraryDetail" || route.name === "session";
+  const thumb = route.name === "home" || route.name === "settings";
+  const mainClass = tabbed ? (thumb ? "main tabbed has-dock" : "main tabbed") : docked ? "main docked" : "main plain";
   return (
     <NavProvider value={nav}>
       <div className="shell">
-        <main className={tabbed ? "main" : docked ? "main docked" : "main plain"}>
+        <main className={mainClass}>
           {route.name === "home" && <HomeScreen />}
           {route.name === "workout" && <WorkoutScreen workoutId={route.workoutId} />}
           {route.name === "detail" && <DetailScreen workoutId={route.workoutId} slotId={route.slotId} />}

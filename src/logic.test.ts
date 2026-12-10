@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeedProgram } from "./seed";
-import { CATALOG } from "./catalog";
+import { CATALOG, mediaFor } from "./catalog";
 import { DRAWN_MUSCLES } from "./anatomy";
 import { ALL_MUSCLES } from "./types";
 import {
@@ -387,6 +387,19 @@ describe("seed program", () => {
         expect(DRAWN_MUSCLES).toContain(id);
       }
     }
+  });
+
+  it("hides technique video and equipment until a path is set", () => {
+    expect(mediaFor("ext-rot")).toBeNull();
+    expect(mediaFor(null)).toBeNull();
+    expect(
+      mediaFor("ext-rot", {
+        "ext-rot": {
+          ...CATALOG["ext-rot"],
+          media: { video: " /clip.mp4 ", poster: " /poster.jpg ", equipment: "" },
+        },
+      })?.video,
+    ).toBe("/clip.mp4");
   });
 });
 

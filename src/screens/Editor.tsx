@@ -14,7 +14,7 @@ export function EditorScreen({ workoutId }: { workoutId: string }) {
   return (
     <div>
       <TopBar title={workout.name} onBack={() => nav.pop()} />
-      <p className="hint">Порядок, подходы и замена. История подходов остаётся у карточки, даже если сменить название.</p>
+      <p className="meta">Порядок и замена.</p>
       {workout.slots.map((slot, index) => (
         <div key={slot.id} className="row-btn">
           <button type="button" style={{ flex: 1, textAlign: "left" }} onClick={() => nav.push({ name: "slot", workoutId, slotId: slot.id })}>

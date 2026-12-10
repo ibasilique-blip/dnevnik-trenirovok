@@ -1,8 +1,16 @@
 import type { MuscleId, MuscleMap, Technique } from "./types";
 
+/** Drop asset paths here when the files exist. Both stay hidden until set. */
+export interface ExerciseMedia {
+  video?: string;
+  poster?: string;
+  equipment?: string;
+}
+
 export interface CatalogEntry {
   muscles: MuscleMap;
   technique: Technique;
+  media?: ExerciseMedia;
 }
 
 function e(primary: MuscleId[], secondary: MuscleId[], technique: Technique): CatalogEntry {
@@ -23,6 +31,17 @@ export function musclesFor(
 export function techniqueFor(contentKey: string | null): Technique | null {
   if (!contentKey) return null;
   return CATALOG[contentKey]?.technique ?? null;
+}
+
+export function mediaFor(contentKey: string | null, catalog: Record<string, CatalogEntry> = CATALOG): ExerciseMedia | null {
+  if (!contentKey) return null;
+  const media = catalog[contentKey]?.media;
+  if (!media) return null;
+  const video = media.video?.trim() || undefined;
+  const poster = media.poster?.trim() || undefined;
+  const equipment = media.equipment?.trim() || undefined;
+  if (!video && !equipment) return null;
+  return { video, poster, equipment };
 }
 
 export const CATALOG: Record<string, CatalogEntry> = {

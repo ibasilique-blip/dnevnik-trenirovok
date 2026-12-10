@@ -25,7 +25,7 @@ export function SettingsScreen() {
   return (
     <div>
       <h1 className="display">Ещё</h1>
-      <h2 className="section-title">Отдых</h2>
+      <label className="lbl">Отдых</label>
       <div className="weight-row">
         <button type="button" className="round" aria-label="Меньше" onClick={() => diary.patchProgram((p) => ({ ...p, restSeconds: Math.max(15, p.restSeconds - 15) }))}>
           −
@@ -39,26 +39,22 @@ export function SettingsScreen() {
       </div>
       <label className="check">
         <input type="checkbox" checked={program.sound} onChange={() => diary.patchProgram((p) => ({ ...p, sound: !p.sound }))} />
-        Звук в конце отдыха
+        Звук
       </label>
       <label className="check">
         <input type="checkbox" checked={program.vibrate} onChange={() => diary.patchProgram((p) => ({ ...p, vibrate: !p.vibrate }))} />
-        Вибрация, если телефон умеет
+        Вибрация
       </label>
-      <h2 className="section-title">История</h2>
       <button type="button" className="row-btn" onClick={() => nav.push({ name: "history" })}>
         <span>
-          <strong>Все тренировки</strong>
-          <small>{diary.sessions.filter((s) => s.status === "done").length} записей</small>
+          <strong>История</strong>
+          <small>{diary.sessions.filter((s) => s.status === "done").length}</small>
         </span>
       </button>
-      <h2 className="section-title">Копия</h2>
-      <p className="hint">Файл JSON со всей программой и историей. Его можно вернуть на этот или другой телефон.</p>
-      <button type="button" className="btn-primary" onClick={exportFile}>
-        Скачать копию
-      </button>
-      <label className="btn-ghost" style={{ width: "100%", marginTop: 8 }}>
-        Загрузить копию
+      <label className="row-btn">
+        <span>
+          <strong>Загрузить</strong>
+        </span>
         <input
           type="file"
           accept="application/json,.json"
@@ -102,10 +98,11 @@ export function SettingsScreen() {
           </div>
         </div>
       )}
-      <h2 className="section-title">Программа тренера</h2>
       {!resetArmed ? (
-        <button type="button" className="btn-ghost" style={{ width: "100%" }} onClick={() => setResetArmed(true)}>
-          Вернуть схему и веса тренера
+        <button type="button" className="row-btn" onClick={() => setResetArmed(true)}>
+          <span>
+            <strong>Вернуть план</strong>
+          </span>
         </button>
       ) : (
         <div className="banner">
@@ -128,10 +125,17 @@ export function SettingsScreen() {
           </div>
         </div>
       )}
-      <h2 className="section-title">На экран «Домой»</h2>
-      <p className="hint">
-        В Safari на iPhone нажмите «Поделиться», затем «На экран Домой». Откройте иконку «Дневник» один раз при сети — после этого тренировки открываются без интернета.
-      </p>
+      <details className="fold">
+        <summary>На экран</summary>
+        <div className="body">
+          <p className="hint">Safari: «Поделиться», затем «На экран Домой». Откройте «Дневник» один раз в сети.</p>
+        </div>
+      </details>
+      <div className="dock over-tabs">
+        <button type="button" className="btn-primary" onClick={exportFile}>
+          Скачать копию
+        </button>
+      </div>
     </div>
   );
 }

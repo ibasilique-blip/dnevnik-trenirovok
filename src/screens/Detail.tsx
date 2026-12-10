@@ -1,10 +1,30 @@
 import { useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
-import { musclesFor, techniqueFor } from "../catalog";
-import { safeHttpUrl, youtubeSearchUrl } from "../logic";
+import { mediaFor, musclesFor, techniqueFor, type ExerciseMedia } from "../catalog";
+import { formatNum, formatRepRange, safeHttpUrl, youtubeSearchUrl } from "../logic";
 import { MuscleFigure, MuscleLegend, Tag, TopBar, muscleTitle } from "../parts";
-import type { Technique } from "../types";
+import type { ExerciseSlot, Technique } from "../types";
+
+function MediaSlot({ media }: { media: ExerciseMedia | null }) {
+  if (!media) return null;
+  return (
+    <div className="media-slot">
+      {media.video && (
+        <video src={media.video} poster={media.poster} muted autoPlay loop playsInline />
+      )}
+      {media.equipment && <img src={media.equipment} alt="Оборудование" />}
+    </div>
+  );
+}
+
+function targetOf(slot: Pick<ExerciseSlot, "loadMode" | "weight" | "repMin" | "repMax" | "repsAreMax" | "sets">): string {
+  const reps = formatRepRange(slot);
+  if (slot.loadMode === "assisted") return `${slot.sets} × ${reps} · помощь ${formatNum(slot.weight)}`;
+  if (slot.loadMode === "bodyweight" && slot.weight == null) return `${slot.sets} × ${reps}`;
+  if (slot.loadMode === "time") return `${slot.sets} × ${reps}`;
+  return `${slot.sets} × ${reps} · ${formatNum(slot.weight)} кг`;
+}
 
 export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId: string }) {
   const diary = useDiary();
@@ -15,9 +35,10 @@ export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId:
   const [url, setUrl] = useState(slot?.videoUrl ?? "");
   const [urlError, setUrlError] = useState("");
   const [note, setNote] = useState(slot?.userNote ?? "");
-  if (!workout || !slot) return <p className="empty">Упражнение не найдено.</p>;
+  if (!workout || !slot) return <p className="empty">Нет упражнения.</p>;
   const map = musclesFor(slot);
   const technique = techniqueFor(slot.contentKey);
+  const media = mediaFor(slot.contentKey);
   const siblings = program.workouts.flatMap((w) =>
     w.slots
       .filter((s) => s.contentKey && s.contentKey === slot.contentKey && s.id !== slot.id)
@@ -30,90 +51,120 @@ export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId:
         title="Упражнение"
         onBack={() => nav.pop()}
         action={
-          <button type="button" className="btn-tiny" onClick={() => nav.push({ name: "slot", workoutId, slotId })}>
+          <button type="button" className="text-btn" onClick={() => nav.push({ name: "slot", workoutId, slotId })}>
             План
           </button>
         }
       />
-      <h1 className="display" style={{ fontSize: 28 }}>
-        {slot.name}
-      </h1>
-      <div className="chips">
-        <Tag tag={slot.coachTag} />
-        {slot.trial && <span className="chip trial">На пробу</span>}
-        {slot.unilateral && <span className="chip ghost">Сначала левая</span>}
-        {slot.loadMode === "assisted" && <span className="chip ghost">Помощь: больше кг — легче</span>}
-      </div>
-      <div className="map-full" style={{ marginTop: 14 }}>
-        <MuscleFigure map={map} title={muscleTitle(slot.name, map)} />
-        <MuscleLegend map={map} />
-      </div>
+      <h1 className="session-name">{slot.name}</h1>
+      <p className="target">{targetOf(slot)}</p>
+      <Tag tag={slot.coachTag} />
+      <MediaSlot media={media} />
+      <details className="fold">
+        <summary>Мышцы</summary>
+        <div className="body">
+          <div className="map-full">
+            <MuscleFigure map={map} title={muscleTitle(slot.name, map)} />
+            <MuscleLegend map={map} />
+          </div>
+        </div>
+      </details>
+      <details className="fold">
+        <summary>Техника</summary>
+        <div className="body">
+          {technique ? <TechniqueBlock technique={technique} /> : <p className="empty">Нет справочника.</p>}
+        </div>
+      </details>
       {siblings.length > 0 && (
-        <p className="hint">
-          То же движение:{" "}
-          {siblings.map((s) => (
-            <button key={s.slot.id} type="button" className="btn-tiny" onClick={() => nav.push({ name: "detail", workoutId: s.workout.id, slotId: s.slot.id })}>
-              {s.workout.name}
-            </button>
-          ))}
-        </p>
+        <details className="fold">
+          <summary>То же</summary>
+          <div className="body">
+            {siblings.map((s) => (
+              <button key={s.slot.id} type="button" className="row-btn" onClick={() => nav.push({ name: "detail", workoutId: s.workout.id, slotId: s.slot.id })}>
+                <span>
+                  <strong>{s.workout.name}</strong>
+                </span>
+              </button>
+            ))}
+          </div>
+        </details>
       )}
-      {technique ? <TechniqueBlock technique={technique} /> : <p className="empty">Для своего упражнения справочника нет. Запишите подсказки ниже.</p>}
       {slot.needsVideo && (
         <label className="check">
           <input type="checkbox" checked={slot.videoDone} onChange={() => diary.patchSlot(workoutId, slotId, { videoDone: !slot.videoDone })} />
-          Видео для тренера снято
+          Видео снято
         </label>
       )}
-      <label className="lbl" htmlFor="own-note">
-        Свои заметки
-      </label>
-      <textarea
-        id="own-note"
-        className="area"
-        value={note}
-        placeholder="Что поправить в следующий раз"
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={() => diary.patchSlot(workoutId, slotId, { userNote: note })}
-      />
-      <label className="lbl" htmlFor="video-url">
-        Ссылка на видео техники
-      </label>
-      <input
-        id="video-url"
-        className="field"
-        inputMode="url"
-        placeholder="https://"
-        value={url}
-        onChange={(e) => {
-          setUrl(e.target.value);
-          setUrlError("");
-        }}
-        onBlur={() => {
-          if (!url.trim()) {
-            diary.patchSlot(workoutId, slotId, { videoUrl: "" });
-            return;
-          }
-          const safe = safeHttpUrl(url);
-          if (!safe) {
-            setUrlError("Нужна обычная ссылка, которая начинается с http.");
-            return;
-          }
-          setUrl(safe);
-          diary.patchSlot(workoutId, slotId, { videoUrl: safe });
-        }}
-      />
-      {urlError && <p className="error">{urlError}</p>}
-      <div className="row" style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <a className="btn-ghost" style={{ flex: 1 }} href={youtubeSearchUrl(slot.name)} target="_blank" rel="noopener noreferrer">
-          Найти видео
-        </a>
-        {slot.videoUrl && (
-          <a className="btn-ghost" style={{ flex: 1 }} href={slot.videoUrl} target="_blank" rel="noopener noreferrer">
-            Открыть ссылку
-          </a>
-        )}
-      </div>
+      <details className="fold">
+        <summary>Заметки</summary>
+        <div className="body">
+          <label className="lbl" htmlFor="own-note">
+            Заметка
+          </label>
+          <textarea
+            id="own-note"
+            className="area"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={() => diary.patchSlot(workoutId, slotId, { userNote: note })}
+          />
+          <label className="lbl" htmlFor="video-url">
+            Ссылка
+          </label>
+          <input
+            id="video-url"
+            className="field"
+            inputMode="url"
+            placeholder="https://"
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setUrlError("");
+            }}
+            onBlur={() => {
+              if (!url.trim()) {
+                diary.patchSlot(workoutId, slotId, { videoUrl: "" });
+                return;
+              }
+              const safe = safeHttpUrl(url);
+              if (!safe) {
+                setUrlError("Нужна ссылка http.");
+                return;
+              }
+              setUrl(safe);
+              diary.patchSlot(workoutId, slotId, { videoUrl: safe });
+            }}
+          />
+          {urlError && <p className="error">{urlError}</p>}
+          <div className="row">
+            <a className="text-btn" href={youtubeSearchUrl(slot.name)} target="_blank" rel="noopener noreferrer">
+              Найти
+            </a>
+            {slot.videoUrl && (
+              <a className="text-btn" href={slot.videoUrl} target="_blank" rel="noopener noreferrer">
+                Открыть
+              </a>
+            )}
+          </div>
+        </div>
+      </details>
+      {slot.trial && (
+        <div className="row">
+          <button type="button" className="btn-tiny" onClick={() => diary.patchSlot(workoutId, slotId, { trial: false })}>
+            Оставить
+          </button>
+          <button
+            type="button"
+            className="btn-tiny"
+            onClick={() => {
+              diary.removeSlot(workoutId, slotId);
+              nav.pop();
+            }}
+          >
+            Убрать
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -123,29 +174,47 @@ export function LibraryDetailScreen({ libraryId }: { libraryId: string }) {
   const nav = useNav();
   const item = diary.program!.library.find((entry) => entry.id === libraryId);
   const [pick, setPick] = useState(false);
-  if (!item) return <p className="empty">Нет в библиотеке.</p>;
+  if (!item) return <p className="empty">Нет в списке.</p>;
   const map = musclesFor({ contentKey: item.contentKey, muscleOverride: null });
   const technique = techniqueFor(item.contentKey);
+  const media = mediaFor(item.contentKey);
   return (
     <div>
-      <TopBar title="На пробу" onBack={() => nav.pop()} />
-      <h1 className="display" style={{ fontSize: 28 }}>
-        {item.name}
-      </h1>
-      <p className="meta">{item.blurb}</p>
-      {item.suggestion && <p className="hint">{item.suggestion}</p>}
-      <div className="map-full">
-        <MuscleFigure map={map} title={muscleTitle(item.name, map)} />
-        <MuscleLegend map={map} />
-      </div>
-      {technique && <TechniqueBlock technique={technique} />}
+      <TopBar title="Проба" onBack={() => nav.pop()} />
+      <h1 className="session-name">{item.name}</h1>
+      <p className="target">
+        {item.sets} × {formatRepRange(item)}
+      </p>
+      {item.blurb && <p className="meta clamp">{item.blurb}</p>}
+      <MediaSlot media={media} />
+      <details className="fold">
+        <summary>Мышцы</summary>
+        <div className="body">
+          <div className="map-full">
+            <MuscleFigure map={map} title={muscleTitle(item.name, map)} />
+            <MuscleLegend map={map} />
+          </div>
+        </div>
+      </details>
+      <details className="fold">
+        <summary>Техника</summary>
+        <div className="body">{technique && <TechniqueBlock technique={technique} />}</div>
+      </details>
+      {item.suggestion && (
+        <details className="fold">
+          <summary>Куда</summary>
+          <div className="body">
+            <p className="hint">{item.suggestion}</p>
+          </div>
+        </details>
+      )}
       <div className="dock">
         {!pick ? (
           <button type="button" className="btn-primary" onClick={() => setPick(true)}>
-            Добавить в тренировку
+            Добавить
           </button>
         ) : (
-          <div className="row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div className="pair">
             {diary.program!.workouts.map((w) => (
               <button
                 key={w.id}
@@ -156,7 +225,7 @@ export function LibraryDetailScreen({ libraryId }: { libraryId: string }) {
                   nav.go({ name: "workout", workoutId: w.id });
                 }}
               >
-                {w.name}
+                {w.name.replace("Тренировка ", "")}
               </button>
             ))}
           </div>
@@ -169,9 +238,9 @@ export function LibraryDetailScreen({ libraryId }: { libraryId: string }) {
 function TechniqueBlock({ technique }: { technique: Technique }) {
   return (
     <div className="tech">
-      <h2>Исходное положение</h2>
+      <h2>Старт</h2>
       <p>{technique.setup}</p>
-      <h2>Как делать</h2>
+      <h2>Движение</h2>
       <ol>
         {technique.steps.map((step) => (
           <li key={step}>{step}</li>
@@ -179,7 +248,7 @@ function TechniqueBlock({ technique }: { technique: Technique }) {
       </ol>
       <h2>Дыхание</h2>
       <p>{technique.breathing}</p>
-      <h2>Частые ошибки</h2>
+      <h2>Ошибки</h2>
       <ul>
         {technique.mistakes.map((item) => (
           <li key={item}>{item}</li>
@@ -191,7 +260,7 @@ function TechniqueBlock({ technique }: { technique: Technique }) {
           <li key={item}>{item}</li>
         ))}
       </ul>
-      <h2>Про этот вариант</h2>
+      <h2>Вариант</h2>
       <p>{technique.variant}</p>
     </div>
   );
