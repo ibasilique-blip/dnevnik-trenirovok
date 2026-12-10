@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  base: "/dnevnik-trenirovok/",
   plugins: [
     react(),
     VitePWA({
@@ -18,8 +19,8 @@ export default defineConfig({
         orientation: "portrait",
         background_color: "#121214",
         theme_color: "#121214",
-        start_url: "/",
-        scope: "/",
+        start_url: "/dnevnik-trenirovok/",
+        scope: "/dnevnik-trenirovok/",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
@@ -27,7 +28,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
-        navigateFallback: "index.html",
+        navigateFallback: "/dnevnik-trenirovok/index.html",
       },
     }),
   ],

@@ -14,7 +14,7 @@ npm test
 npm run dev
 ```
 
-Откройте адрес, который напечатает Vite (обычно http://localhost:5173), лучше сразу с шириной экрана телефона.
+Откройте `http://localhost:5173/dnevnik-trenirovok/` (путь репозитория на GitHub Pages), лучше сразу с шириной экрана телефона.
 
 ```bash
 npm run build
@@ -37,10 +37,12 @@ npm run preview
 
 ## Деплой
 
-Сборка — папка `dist`. Её можно отдать как статику.
+Сборка — папка `dist`. Базовый путь уже `/dnevnik-trenirovok/` (репозиторий GitHub Pages). Локально приложение открывается по адресу `http://localhost:5173/dnevnik-trenirovok/`.
 
-- **Vercel / Netlify:** корень проекта, команда `npm run build`, каталог `dist`. Переадресация всех путей на `index.html` для одностраничного приложения (плагин PWA уже кладёт запасную страницу в сервис-воркер).
-- **GitHub Pages:** в `vite.config.ts` укажите `base: '/имя-репозитория/'`, соберите и опубликуйте `dist`.
+- **GitHub Pages:** workflow `.github/workflows/deploy.yml` собирает проект и публикует `dist` через `actions/upload-pages-artifact` и `actions/deploy-pages` при пуше в `main`. В настройках репозитория источник Pages должен быть GitHub Actions. Адрес: `https://ibasilique-blip.github.io/dnevnik-trenirovok/`.
+- **Vercel / Netlify** с корнем сайта, а не подпутём: в `vite.config.ts` верните `base: "/"`, а в манифесте `start_url` и `scope` — `"/"`, `navigateFallback` — `"index.html"`.
+
+Схема мышц взята из react-muscle-highlighter (MIT). Текст лицензии — в `THIRD-PARTY-NOTICES.md`.
 
 Публичный адрес не содержит ваших тренировок: у каждого телефона своя база.
 
