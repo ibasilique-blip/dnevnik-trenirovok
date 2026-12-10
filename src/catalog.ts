@@ -1,10 +1,13 @@
 import type { MuscleId, MuscleMap, Technique } from "./types";
+import { TECHNIQUE_MEDIA } from "./technique-media";
 
-/** Drop asset paths here when the files exist. Both stay hidden until set. */
+/** Served from public/. Absent fields stay unset so the detail screen hides them. */
 export interface ExerciseMedia {
   video?: string;
   poster?: string;
+  stills?: [string, string];
   equipment?: string;
+  equipmentName?: string;
 }
 
 export interface CatalogEntry {
@@ -33,18 +36,7 @@ export function techniqueFor(contentKey: string | null): Technique | null {
   return CATALOG[contentKey]?.technique ?? null;
 }
 
-export function mediaFor(contentKey: string | null, catalog: Record<string, CatalogEntry> = CATALOG): ExerciseMedia | null {
-  if (!contentKey) return null;
-  const media = catalog[contentKey]?.media;
-  if (!media) return null;
-  const video = media.video?.trim() || undefined;
-  const poster = media.poster?.trim() || undefined;
-  const equipment = media.equipment?.trim() || undefined;
-  if (!video && !equipment) return null;
-  return { video, poster, equipment };
-}
-
-export const CATALOG: Record<string, CatalogEntry> = {
+const RAW: Record<string, CatalogEntry> = {
   "ext-rot": e(
     ["rotator-cuff"],
     ["rear-delt"],
@@ -652,3 +644,48 @@ export const CATALOG: Record<string, CatalogEntry> = {
     },
   ),
 };
+
+function publicMedia(path: string | undefined): string | undefined {
+  const trimmed = path?.trim();
+  if (!trimmed) return undefined;
+  const base = import.meta.env.BASE_URL || "/";
+  return `${base}${trimmed.replace(/^\//, "")}`;
+}
+
+function withMedia(key: string, entry: CatalogEntry): CatalogEntry {
+  const asset = TECHNIQUE_MEDIA[key];
+  if (!asset) return entry;
+  const video = publicMedia(asset.video);
+  const poster = video ? publicMedia(asset.poster) : undefined;
+  const equipment = publicMedia(asset.equipment);
+  const start = publicMedia(asset.stills?.[0]);
+  const end = publicMedia(asset.stills?.[1]);
+  const stills = !video && start && end ? ([start, end] as [string, string]) : undefined;
+  if (!video && !equipment && !stills) return entry;
+  return {
+    ...entry,
+    media: { video, poster, stills, equipment, equipmentName: equipment ? asset.equipmentName : undefined },
+  };
+}
+
+export const CATALOG: Record<string, CatalogEntry> = Object.fromEntries(
+  Object.entries(RAW).map(([key, entry]) => [key, withMedia(key, entry)]),
+);
+
+export function mediaFor(contentKey: string | null, catalog: Record<string, CatalogEntry> = CATALOG): ExerciseMedia | null {
+  if (!contentKey) return null;
+  const media = catalog[contentKey]?.media;
+  if (!media) return null;
+  const video = media.video?.trim() || undefined;
+  const equipment = media.equipment?.trim() || undefined;
+  const pair = media.stills?.map((item) => item.trim()).filter(Boolean);
+  const stills = !video && pair?.length === 2 ? ([pair[0], pair[1]] as [string, string]) : undefined;
+  if (!video && !equipment && !stills) return null;
+  return {
+    video,
+    poster: video ? media.poster?.trim() || undefined : undefined,
+    stills,
+    equipment,
+    equipmentName: equipment ? media.equipmentName : undefined,
+  };
+}

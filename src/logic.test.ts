@@ -389,17 +389,33 @@ describe("seed program", () => {
     }
   });
 
-  it("hides technique video and equipment until a path is set", () => {
-    expect(mediaFor("ext-rot")).toBeNull();
+  it("hides empty media and serves catalog clips from the public base", () => {
+    const base = import.meta.env.BASE_URL;
     expect(mediaFor(null)).toBeNull();
-    expect(
-      mediaFor("ext-rot", {
-        "ext-rot": {
-          ...CATALOG["ext-rot"],
-          media: { video: " /clip.mp4 ", poster: " /poster.jpg ", equipment: "" },
-        },
-      })?.video,
-    ).toBe("/clip.mp4");
+    expect(mediaFor("nope")).toBeNull();
+    expect(mediaFor("ext-rot", { "ext-rot": { ...CATALOG["ext-rot"], media: { equipment: "  " } } })).toBeNull();
+
+    const goblet = mediaFor("goblet");
+    expect(goblet?.video).toBe(`${base}media/goblet/loop.mp4`);
+    expect(goblet?.poster).toBe(`${base}media/goblet/poster.jpg`);
+    expect(goblet?.stills).toBeUndefined();
+    expect(goblet?.equipment).toBe(`${base}media/equipment/dumbbell.jpg`);
+    expect(goblet?.equipmentName).toBe("Гантель");
+
+    const rotation = mediaFor("ext-rot");
+    expect(rotation?.video).toBeUndefined();
+    expect(rotation?.stills).toEqual([`${base}media/ext-rot/start.jpg`, `${base}media/ext-rot/end.jpg`]);
+    expect(rotation?.equipmentName).toBe("Кроссовер");
+
+    const wrist = mediaFor("wrist-flex");
+    expect(wrist?.video).toBeUndefined();
+    expect(wrist?.stills).toBeUndefined();
+    expect(wrist?.equipment).toBe(`${base}media/equipment/bench-dumbbells.jpg`);
+
+    const entries = Object.values(CATALOG).map((entry) => entry.media);
+    expect(entries.filter((media) => media?.video)).toHaveLength(16);
+    expect(entries.filter((media) => !media?.video && media?.stills)).toHaveLength(9);
+    expect(entries.filter((media) => !media?.video && !media?.stills && media?.equipment)).toHaveLength(7);
   });
 });
 

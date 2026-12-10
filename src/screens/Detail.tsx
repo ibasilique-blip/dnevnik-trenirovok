@@ -8,12 +8,30 @@ import type { ExerciseSlot, Technique } from "../types";
 
 function MediaSlot({ media }: { media: ExerciseMedia | null }) {
   if (!media) return null;
+  const stills = !media.video && media.stills?.length === 2 ? media.stills : null;
+  if (!media.video && !stills && !media.equipment) return null;
   return (
     <div className="media-slot">
-      {media.video && (
-        <video src={media.video} poster={media.poster} muted autoPlay loop playsInline />
+      {media.video && <video src={media.video} poster={media.poster} muted autoPlay loop playsInline />}
+      {stills && (
+        <div className="stills">
+          <figure>
+            <img src={stills[0]} alt="Старт" />
+            <figcaption>Старт</figcaption>
+          </figure>
+          <span className="stills-arrow" aria-hidden="true" />
+          <figure>
+            <img src={stills[1]} alt="Финиш" />
+            <figcaption>Финиш</figcaption>
+          </figure>
+        </div>
       )}
-      {media.equipment && <img src={media.equipment} alt="Оборудование" />}
+      {media.equipment && (
+        <figure className="equip">
+          <img src={media.equipment} alt="" />
+          {media.equipmentName && <figcaption>{media.equipmentName}</figcaption>}
+        </figure>
+      )}
     </div>
   );
 }
@@ -56,10 +74,10 @@ export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId:
           </button>
         }
       />
+      <MediaSlot media={media} />
       <h1 className="session-name">{slot.name}</h1>
       <p className="target">{targetOf(slot)}</p>
       <Tag tag={slot.coachTag} />
-      <MediaSlot media={media} />
       <details className="fold">
         <summary>Мышцы</summary>
         <div className="body">
@@ -181,12 +199,12 @@ export function LibraryDetailScreen({ libraryId }: { libraryId: string }) {
   return (
     <div>
       <TopBar title="Проба" onBack={() => nav.pop()} />
+      <MediaSlot media={media} />
       <h1 className="session-name">{item.name}</h1>
       <p className="target">
         {item.sets} × {formatRepRange(item)}
       </p>
       {item.blurb && <p className="meta clamp">{item.blurb}</p>}
-      <MediaSlot media={media} />
       <details className="fold">
         <summary>Мышцы</summary>
         <div className="body">

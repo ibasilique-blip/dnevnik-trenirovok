@@ -2,8 +2,10 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+const base = "/dnevnik-trenirovok/";
+
 export default defineConfig({
-  base: "/dnevnik-trenirovok/",
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -28,7 +30,20 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
-        navigateFallback: "/dnevnik-trenirovok/index.html",
+        globIgnores: ["**/node_modules/**/*", "sw.js", "workbox-*.js", "**/media/**"],
+        navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [/\/media\//],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/dnevnik-trenirovok/media/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "technique-media",
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],
