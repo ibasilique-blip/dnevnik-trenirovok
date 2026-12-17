@@ -91,13 +91,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       deleteSession(id) {
         if (!program) return;
+        const removedSlots = new Set(sessions.find((s) => s.id === id)?.exercises.map((e) => e.slotId) ?? []);
         const next = sessions.filter((s) => s.id !== id);
         setSessions(next);
         setProgram({
           ...program,
           workouts: program.workouts.map((w) => ({
             ...w,
-            slots: w.slots.map((slot) => restoreSlotFromHistory(slot, next)),
+            slots: w.slots.map((slot) => removedSlots.has(slot.id) ? restoreSlotFromHistory(slot, next) : slot),
           })),
         });
       },

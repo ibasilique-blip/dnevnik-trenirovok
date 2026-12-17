@@ -22,6 +22,8 @@ export interface PriorPoint {
   weight: number | null;
   minReps: number;
   missedBottom: boolean;
+  signature?: string;
+  qualified?: boolean;
 }
 
 export interface DecisionInput {
@@ -34,6 +36,11 @@ export interface DecisionInput {
   sets: PerfSet[];
   prior: PriorPoint[];
   addWeightAt?: number;
+  expectedSets?: number;
+  techniqueStable?: boolean;
+  unilateral?: boolean;
+  contentKey?: string | null;
+  deload?: boolean;
 }
 
 export interface Decision {
@@ -137,9 +144,11 @@ export function deloadSets(sets: number, factor = 0.6): number {
   return Math.max(1, Math.round(sets * factor));
 }
 
-export function deloadWeight(weight: number | null, factor: number, step: number): number | null {
-  if (weight == null || factor >= 0.999) return weight;
-  return nudge(weight, -1, step > 0 ? step : 2.5);
+export function deloadWeight(weight: number | null, factor: number, step: number, mode: LoadMode = "weight"): number | null {
+  if (weight == null || !Number.isFinite(factor) || factor >= 0.999 || factor <= 0 || !Number.isFinite(step) || step <= 0 || mode === "time") return weight;
+  if (weight === 0 && mode !== "assisted") return weight;
+  const delta = Math.max(1, Math.round(weight * (1 - factor) / step)) * step;
+  return Math.max(0, addStep(weight, mode === "assisted" ? delta : -delta));
 }
 
 export function epley(weight: number, reps: number): number | null {
@@ -156,289 +165,125 @@ export function emptySet(weight: number | null): LoggedSet {
   return { weight, reps: null, rir: null, left: emptySide(), right: emptySide() };
 }
 
-export function performanceSets(log: {
-  unilateral: boolean;
-  sets: LoggedSet[];
-}): PerfSet[] {
-  const out: PerfSet[] = [];
-  for (const set of log.sets) {
+function validValue(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0;
+}
+
+// A unilateral set counts only if both sides have reps AND RIR.
+export function performanceSets(log: { unilateral: boolean; sets: LoggedSet[] }): PerfSet[] {
+  return log.sets.flatMap((set) => {
     if (log.unilateral) {
-      const lr = set.left?.reps;
-      const rr = set.right?.reps;
-      if (lr == null && rr == null) continue;
-      const reps = lr == null ? rr! : rr == null ? lr : Math.min(lr, rr);
-      const rirs = [set.left?.rir, set.right?.rir].filter((x): x is number => x != null);
-      const rir = rirs.length ? Math.min(...rirs) : 0;
-      out.push({ reps, rir, weight: set.weight });
-    } else if (set.reps != null) {
-      out.push({ reps: set.reps, rir: set.rir ?? 0, weight: set.weight });
+      const l = set.left, r = set.right;
+      if (!validValue(l?.reps) || !validValue(r?.reps) || !validValue(l?.rir) || !validValue(r?.rir)) return [];
+      return [{ reps: Math.min(l.reps, r.reps), rir: Math.min(l.rir, r.rir), weight: set.weight }];
     }
-  }
-  return out;
+    if (!validValue(set.reps) || !validValue(set.rir)) return [];
+    return [{ reps: set.reps, rir: set.rir, weight: set.weight }];
+  });
 }
 
-function liftedWeight(sets: PerfSet[], planned: number | null): number | null {
-  const ws = sets.map((s) => s.weight).filter((w): w is number => w != null);
-  if (ws.length) return Math.min(...ws);
-  return planned;
-}
-
-type Klass = "miss" | "top" | "barely" | "inrange";
-
-function classify(sets: PerfSet[], repMin: number, repMax: number): Klass {
-  if (sets.some((s) => s.reps < repMin)) return "miss";
-  if (sets.every((s) => s.reps >= repMax && s.rir >= 1)) return "top";
-  if (sets.some((s) => s.rir === 0) || sets.every((s) => s.reps <= repMin)) return "barely";
-  return "inrange";
-}
-
-function stalled(minReps: number, weight: number | null, prior: PriorPoint[]): boolean {
-  if (prior.length < 2) return false;
-  const window = [...prior.slice(-2), { weight, minReps, missedBottom: false }];
-  const w0 = window[0].weight;
-  const sameW = window.every((p) => (p.weight == null && w0 == null) || p.weight === w0);
-  if (!sameW) return false;
-  if (window[1].minReps > window[0].minReps) return false;
-  if (window[2].minReps > window[1].minReps) return false;
-  return true;
-}
-
-function baseDecision(partial: Omit<Decision, "reason"> & { reason: string }): Decision {
-  return partial;
+// The signature describes a comparable, fully recorded prescription, not an outcome.
+function evidence(input: DecisionInput): { signature?: string; weight: number | null; minReps: number | null; missedBottom: boolean; qualified: boolean } {
+  const invalid = { weight: input.weight, minReps: null, missedBottom: false, qualified: false };
+  const count = input.expectedSets ?? input.sets.length;
+  if (input.deload || !Number.isInteger(count) || count < 1 || input.sets.length !== count ||
+      !input.sets.every((s) => validValue(s.reps) && validValue(s.rir))) return invalid;
+  const weights = input.sets.map((s) => input.mode === "bodyweight" && s.weight === null ? 0 : s.weight);
+  const weight = weights[0];
+  if (!weights.every((w) => w === weight)) return invalid;
+  if (input.mode === "time" ? weight !== null : !validValue(weight)) return invalid;
+  const planned = input.mode === "bodyweight" && input.weight === null ? 0 : input.weight;
+  if (planned !== weight) return invalid;
+  if (!input.repsAreMax && (!validValue(input.repMin) || !validValue(input.repMax) || input.repMax < input.repMin || input.repMax === 0)) return invalid;
+  const minReps = Math.min(...input.sets.map((s) => s.reps));
+  const threshold = input.repsAreMax ? (input.addWeightAt ?? 15) : input.repMax;
+  return {
+    signature: JSON.stringify([input.mode, input.repMin, input.repMax, input.repsAreMax, threshold, weight, count, input.unilateral ?? false, input.contentKey ?? null]),
+    weight, minReps, missedBottom: !input.repsAreMax && minReps < input.repMin,
+    qualified: input.techniqueStable === true && minReps >= threshold && input.sets.every((s) => s.rir >= 2),
+  };
 }
 
 export function decide(input: DecisionInput): Decision {
-  const sets = input.sets.filter((s) => Number.isFinite(s.reps));
-  const sameRange = {
-    nextRepMin: input.repMin,
-    nextRepMax: input.repMax,
-    suggestReduce: false,
-    suggestAddWeight: false,
-    addWeightTo: null as number | null,
-    minReps: null as number | null,
-    missedBottom: false,
-    usedWeight: liftedWeight(sets, input.weight),
+  const e = evidence(input);
+  const result: Decision = {
+    tag: "keep", nextWeight: input.weight, nextRepMin: input.repMin, nextRepMax: input.repMax,
+    suggestReduce: false, suggestAddWeight: false, addWeightTo: null,
+    minReps: e.minReps, missedBottom: e.missedBottom,
+    usedWeight: e.signature ? e.weight : null,
+    reason: "План без изменений: недостаточно сопоставимых данных.",
   };
+  if (input.deload) return { ...result, reason: "Разгрузка. План без изменений." };
+  if (!e.signature || e.minReps === null) return result;
+  const prev = input.prior.at(-1);
+  const before = input.prior.at(-2);
+  const comparable = (p: PriorPoint | undefined): p is PriorPoint => p?.signature === e.signature;
+  const inc = validValue(input.increment) && input.increment > 0 ? input.increment : 0;
+  const threshold = input.repsAreMax ? (input.addWeightAt ?? 15) : input.repMax;
+  const atTop = e.minReps >= threshold;
+  const twoMiss = e.missedBottom && comparable(prev) && prev.missedBottom;
+  const flat = comparable(prev) && comparable(before) && before.minReps >= prev.minReps && prev.minReps >= e.minReps;
+  const assisted = input.mode === "assisted", body = input.mode === "bodyweight";
+  const weight = e.weight;
 
-  if (!sets.length) {
-    return baseDecision({
-      ...sameRange,
-      tag: "keep",
-      nextWeight: input.weight,
-      usedWeight: input.weight,
-      reason: "Нет записанных подходов — план без изменений.",
-    });
+  if (e.qualified && comparable(prev) && prev.qualified === true) {
+    if (input.mode === "time") return { ...result, tag: "increase", nextRepMin: input.repMin + 5, nextRepMax: input.repMax + 5, reason: "Два успешных занятия. Увеличиваем время на 5 секунд." };
+    if (!inc || weight === null) return { ...result, reason: "Два успешных занятия. Укажите допустимый шаг нагрузки." };
+    if (assisted && weight === 0) return { ...result, reason: "Помощь уже 0. Не уменьшаем противовес." };
+    if (body && (weight === 0 || input.repsAreMax)) return { ...result, tag: "increase", suggestAddWeight: true, addWeightTo: addStep(weight, inc), reason: "Два успешных занятия. Можно вручную подтвердить дополнительный вес." };
+    const nextWeight = assisted ? Math.max(0, addStep(weight, -inc)) : addStep(weight, inc);
+    if (nextWeight === weight) return result;
+    return { ...result, tag: "increase", nextWeight, reason: "Два успешных занятия, RIR ≥ 2, стабильная техника. Один шаг нагрузки; начните с нижней границы." };
   }
-
-  const minReps = Math.min(...sets.map((s) => s.reps));
-  const used = liftedWeight(sets, input.weight);
-  const inc = input.increment > 0 ? input.increment : 0;
-  const prev = input.prior[input.prior.length - 1];
-  const missedBottom =
-    !input.repsAreMax && input.mode !== "bodyweight"
-      ? sets.some((s) => s.reps < input.repMin)
-      : !input.repsAreMax && sets.some((s) => s.reps < input.repMin);
-
-  const twoMiss = missedBottom && !!prev?.missedBottom;
-  const flat = stalled(minReps, used, input.prior);
-
-  if (input.repsAreMax) {
-    const anyZero = sets.some((s) => s.rir === 0);
-    const dropped = !!prev && minReps < prev.minReps;
-    const threshold = input.addWeightAt ?? 15;
-    const allEasyEnough = sets.every((s) => s.rir >= 1);
-    let tag: CoachTag = anyZero || dropped ? "consolidate" : "keep";
-    let suggestAddWeight = false;
-    let addWeightTo: number | null = null;
-    let nextWeight = used != null && used > 0 ? used : null;
-    let reason = prev
-      ? minReps > prev.minReps
-        ? `Повторов больше, чем в прошлый раз (${prev.minReps} → ${minReps}). Пока растём повторами.`
-        : anyZero
-          ? "Запас 0. Закрепляем и не гоним количество."
-          : "Повторы на том же уровне. В следующий раз попробуйте на 1–2 больше."
-      : "Первая запись. Дальше цель — спокойно прибавлять повторы.";
-
-    if (allEasyEnough && !anyZero && minReps >= threshold) {
-      tag = "increase";
-      suggestAddWeight = true;
-      addWeightTo = addStep(used ?? 0, inc || 2.5);
-      if ((used ?? 0) === 0) nextWeight = null;
-      reason = `Стабильно ${minReps} повторов с запасом. Можно добавить вес ${formatNum(addWeightTo)} кг и снова набирать повторы.`;
+  // Reaching the target without reserve/confirmation is not a plateau requiring a cut.
+  if (atTop) return { ...result, tag: e.qualified ? "keep" : "consolidate", reason: e.qualified ? "Первое успешное занятие. Повторите результат на той же нагрузке." : "Верх достигнут. Нужен RIR ≥ 2 и подтверждение стабильной техники." };
+  if (twoMiss || flat) {
+    const reduced = { ...result, tag: "consolidate" as const, suggestReduce: true, reason: twoMiss ? "Два сопоставимых занятия ниже диапазона." : "Три сопоставимых занятия без роста." };
+    if (input.mode === "time") {
+      const nextRepMin = Math.max(1, input.repMin - 5);
+      return { ...reduced, nextRepMin, nextRepMax: Math.max(nextRepMin, input.repMax - 5) };
     }
-
-    let suggestReduce = false;
-    if (flat && tag !== "increase") {
-      suggestReduce = true;
-      if ((used ?? 0) > 0) {
-        nextWeight = nudge(used!, -1, inc || 2.5);
-        tag = "consolidate";
-        reason = "Три тренировки без роста. Имеет смысл снизить вес примерно на 10% и собрать повторы заново.";
-      } else {
-        reason = "Три тренировки без роста повторов. Сделайте вариант проще или оставьте тот же объём ещё одну неделю.";
-      }
-    }
-
-    return {
-      tag,
-      nextWeight,
-      nextRepMin: input.repMin,
-      nextRepMax: input.repMax,
-      suggestReduce,
-      suggestAddWeight,
-      addWeightTo,
-      reason,
-      minReps,
-      missedBottom: false,
-      usedWeight: used,
-    };
+    if (body && weight === 0) return { ...reduced, reason: `${reduced.reason} Упростите вариант упражнения вручную.` };
+    if (!inc || weight === null) return { ...reduced, reason: `${reduced.reason} Уточните шаг нагрузки вручную.` };
+    return { ...reduced, nextWeight: nudge(weight, assisted ? 1 : -1, inc) };
   }
-
-  if (input.mode === "time") {
-    const klass = classify(sets, input.repMin, input.repMax);
-    let tag: CoachTag =
-      klass === "top" ? "increase" : klass === "inrange" ? "keep" : "consolidate";
-    let nextRepMin = input.repMin;
-    let nextRepMax = input.repMax;
-    let reason =
-      klass === "top"
-        ? "Удержания на верхней границе. Сдвигаем диапазон на 5 секунд."
-        : klass === "miss"
-          ? "Нижняя граница по времени не взята. Закрепляем."
-          : klass === "barely"
-            ? "На нижней границе или совсем без запаса. Закрепляем время."
-            : "В диапазоне. В следующий раз подержите чуть дольше.";
-    if (klass === "top") {
-      nextRepMin += 5;
-      nextRepMax += 5;
-    }
-    let suggestReduce = false;
-    if ((twoMiss || (flat && tag !== "increase")) && klass !== "top") {
-      suggestReduce = true;
-      tag = "consolidate";
-      nextRepMin = Math.max(5, input.repMin - 5);
-      nextRepMax = Math.max(nextRepMin + 5, input.repMax - 5);
-      reason = twoMiss
-        ? "Два раза подряд ниже диапазона. Укорачиваем цель примерно на 5 секунд."
-        : "Три тренировки без роста времени. Чуть упрощаем цель.";
-    }
-    return {
-      tag,
-      nextWeight: input.weight,
-      nextRepMin,
-      nextRepMax,
-      suggestReduce,
-      suggestAddWeight: false,
-      addWeightTo: null,
-      reason,
-      minReps,
-      missedBottom,
-      usedWeight: used,
-    };
-  }
-
-  const klass = classify(sets, input.repMin, input.repMax);
-  let tag: CoachTag =
-    klass === "top" ? "increase" : klass === "inrange" ? "keep" : "consolidate";
-  let nextWeight = used;
-  const assisted = input.mode === "assisted";
-  const body = input.mode === "bodyweight";
-
-  let reason = "";
-  if (klass === "top") {
-    if (used == null) {
-      nextWeight = null;
-      reason = "Верх диапазона есть, но вес не записан — впишите его, и в следующий раз добавим шаг.";
-    } else if (assisted && used === 0) {
-      tag = "keep";
-      nextWeight = 0;
-      reason = "Помощь уже 0. Дальше это обычные подтягивания — вес стека не уменьшается.";
-    } else if (assisted) {
-      nextWeight = Math.max(0, addStep(used, -inc));
-      reason =
-        nextWeight === 0
-          ? "Все подходы на верхней границе, запас есть. Помощь уже можно убрать."
-          : `Все подходы на верхней границе, запас ≥ 1. Помощь ${formatNum(used)} → ${formatNum(nextWeight)} кг. Повторы снова с нижней границы.`;
-    } else if (body && (used ?? 0) === 0) {
-      nextWeight = null;
-      reason = "Верх диапазона с запасом. Можно добавить небольшой вес.";
-    } else {
-      nextWeight = addStep(used!, inc || 0);
-      reason = `Все подходы на верхней границе, запас ≥ 1. Вес ${formatNum(used)} → ${formatNum(nextWeight)} кг. Следующий раз начните с нижней границы диапазона.`;
-    }
-  } else if (klass === "miss") {
-    nextWeight = used;
-    reason = "Нижняя граница диапазона не взята. Вес пока тот же, задача — добрать повторы.";
-  } else if (klass === "barely") {
-    nextWeight = used;
-    reason = "Диапазон взят впритык или запас 0. Закрепляем вес, не добавляем.";
-  } else {
-    nextWeight = used;
-    reason = "В диапазоне. Вес тот же — в следующий раз добавьте повторы.";
-  }
-
-  let suggestAddWeight = false;
-  let addWeightTo: number | null = null;
-  if (body && klass === "top" && (used ?? 0) === 0) {
-    suggestAddWeight = true;
-    addWeightTo = addStep(0, inc || 2.5);
-    tag = "increase";
-  }
-
-  let suggestReduce = false;
-  if ((twoMiss || (flat && tag !== "increase")) && klass !== "top" && used != null && !(body && used === 0)) {
-    suggestReduce = true;
-    tag = "consolidate";
-    nextWeight = assisted ? nudge(used, 1, inc || 2.5) : nudge(used, -1, inc || 2.5);
-    reason = twoMiss
-      ? assisted
-        ? `Две тренировки ниже диапазона. Помощь больше: ${formatNum(used)} → ${formatNum(nextWeight)} кг, чтобы добрать технику.`
-        : `Две тренировки ниже диапазона. Снижаем вес примерно на 10%: ${formatNum(used)} → ${formatNum(nextWeight)} кг.`
-      : assisted
-        ? `Три тренировки без прогресса. Добавляем помощь: ${formatNum(used)} → ${formatNum(nextWeight)} кг.`
-        : `Три тренировки без прогресса. Снижаем вес примерно на 10%: ${formatNum(used)} → ${formatNum(nextWeight)} кг.`;
-  } else if ((twoMiss || flat) && body && (used ?? 0) === 0 && klass !== "top") {
-    suggestReduce = true;
-    reason = twoMiss
-      ? "Два раза подряд ниже диапазона. Упростите вариант: меньшая амплитуда или опора."
-      : "Три тренировки без прогресса. Оставьте тот же вариант, но уберите лишнюю спешку.";
-  }
-
-  if (used == null && klass !== "top") {
-    nextWeight = null;
-  }
-
-  return {
-    tag,
-    nextWeight,
-    nextRepMin: input.repMin,
-    nextRepMax: input.repMax,
-    suggestReduce,
-    suggestAddWeight,
-    addWeightTo,
-    reason,
-    minReps,
-    missedBottom,
-    usedWeight: used,
-  };
+  if (e.missedBottom || input.sets.some((s) => s.rir === 0) || (!input.repsAreMax && e.minReps <= input.repMin)) return { ...result, tag: "consolidate", reason: "Закрепляем нагрузку, добираем повторы и технику." };
+  return { ...result, reason: "В диапазоне. Сначала прибавляем повторы." };
 }
 
-export function priorFromLog(log: ExerciseLog): PriorPoint | null {
-  if (log.minReps == null || log.deloadSkipped) return null;
-  return { weight: log.usedWeight, minReps: log.minReps, missedBottom: log.missedBottom };
+function inputForLog(log: ExerciseLog, prior: PriorPoint[], expectedSets = log.sets.length, deload = false): DecisionInput {
+  return { mode: log.loadMode, repMin: log.repMin, repMax: log.repMax, repsAreMax: log.repsAreMax,
+    weight: log.plannedWeight, increment: log.increment, sets: performanceSets(log), prior,
+    expectedSets: log.sets.length === expectedSets ? expectedSets : 0, techniqueStable: log.techniqueStable === true, unilateral: log.unilateral, contentKey: log.contentKey, deload };
 }
 
-export function decideForLog(log: ExerciseLog, prior: PriorPoint[]): Decision {
-  return decide({
-    mode: log.loadMode,
-    repMin: log.repMin,
-    repMax: log.repMax,
-    repsAreMax: log.repsAreMax,
-    weight: log.plannedWeight,
-    increment: log.increment,
-    sets: performanceSets(log),
-    prior,
-  });
+export function priorFromLog(log: ExerciseLog, expectedSets = log.sets.length, deload = false): PriorPoint {
+  const e = evidence(inputForLog(log, [], expectedSets, deload || log.deloadSkipped));
+  return { weight: e.weight, minReps: e.minReps ?? 0, missedBottom: e.missedBottom, signature: e.signature, qualified: e.qualified };
+}
+
+export function decideForLog(log: ExerciseLog, prior: PriorPoint[], expectedSets = log.sets.length, deload = false): Decision {
+  return decide(inputForLog(log, prior, expectedSets, deload));
+}
+
+export function plannedSetCount(session: Session, slotId: string): number {
+  const indexes = session.queue.filter((step) => step.slotId === slotId).map((step) => step.setIndex).sort((a, b) => a - b);
+  return indexes.every((index, i) => index === i) ? indexes.length : 0;
+}
+
+// Same entry point for review and save; plan edits during an active session lock it.
+export function decisionForSessionLog(session: Session, log: ExerciseLog, history: Session[], program: Program): Decision {
+  const slot = findSlot(program, log.slotId)?.slot;
+  const edited = slot?.planEditedAt ?? null;
+  const locked = !slot || (edited !== null && edited > session.startedAt);
+  const prior = priorsForSlot(history, log.slotId, session.startedAt, edited);
+  const d = decideForLog(log, prior, plannedSetCount(session, log.slotId), session.deloadApplied || locked);
+  return locked ? { ...d, nextWeight: slot?.weight ?? log.plannedWeight, reason: "Назначение изменено или удалено. Автоматически не меняем план." } : d;
+}
+
+export function completeLog(session: Session, log: ExerciseLog): boolean {
+  const count = plannedSetCount(session, log.slotId);
+  return count > 0 && log.sets.length === count && performanceSets(log).length === count;
 }
 
 export function applyDecision(log: ExerciseLog, decision: Decision, nextWeight: number | null, deload: boolean): ExerciseLog {
@@ -467,7 +312,7 @@ export function slotAfterLog(slot: ExerciseSlot, log: ExerciseLog): ExerciseSlot
     weight: log.appliedWeight,
     repMin: log.appliedRepMin,
     repMax: log.appliedRepMax,
-    planEditedAt: null,
+    planEditedAt: slot.planEditedAt,
   };
 }
 
@@ -476,31 +321,18 @@ export function latestAppliedLog(sessions: Session[], slotId: string): ExerciseL
     .filter((s) => s.status === "done")
     .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0));
   for (const session of done) {
-    const log = session.exercises.find((e) => e.slotId === slotId && !e.deloadSkipped && e.tagAfter);
+    const log = session.exercises.find((e) => e.slotId === slotId && !e.deloadSkipped && (e.tagAfter || e.manualWeightOverride));
     if (log) return log;
   }
   return null;
 }
 
 export function restoreSlotFromHistory(slot: ExerciseSlot, sessions: Session[]): ExerciseSlot {
-  if (slot.planEditedAt) {
-    const latest = sessions
-      .filter((s) => s.status === "done")
-      .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))[0];
-    if (!latest || slot.planEditedAt > (latest.finishedAt ?? 0)) return slot;
-  }
-  const log = latestAppliedLog(sessions, slot.id);
-  if (!log) {
-    return {
-      ...slot,
-      weight: slot.seedWeight,
-      coachTag: slot.seedTag,
-      repMin: slot.seedRepMin,
-      repMax: slot.seedRepMax,
-      planEditedAt: null,
-    };
-  }
-  return slotAfterLog(slot, log);
+  const eligible = slot.planEditedAt == null ? sessions : sessions.filter((s) => s.startedAt >= slot.planEditedAt!);
+  const log = latestAppliedLog(eligible, slot.id);
+  if (log) return slotAfterLog(slot, log);
+  if (slot.planEditedAt != null) return slot;
+  return { ...slot, weight: slot.seedWeight, coachTag: slot.seedTag, repMin: slot.seedRepMin, repMax: slot.seedRepMax, planEditedAt: null };
 }
 
 export function sideTotals(log: { unilateral: boolean; sets: LoggedSet[] }): { left: number; right: number } | null {
@@ -633,13 +465,18 @@ export interface WeightOverride {
   weight: number | null;
 }
 
-export function priorsForSlot(sessions: Session[], slotId: string, before: number): PriorPoint[] {
+export function priorsForSlot(sessions: Session[], slotId: string, before: number, since: number | null = null): PriorPoint[] {
+  const seen = new Set<string>();
   return sessions
-    .filter((s) => s.status === "done" && (s.finishedAt ?? 0) < before)
-    .sort((a, b) => (a.finishedAt ?? 0) - (b.finishedAt ?? 0))
-    .map((s) => s.exercises.find((e) => e.slotId === slotId))
-    .map((log) => (log ? priorFromLog(log) : null))
-    .filter((p): p is PriorPoint => p != null);
+    .filter((s) => s.status === "done" && s.finishedAt != null && s.finishedAt <= before && (since == null || s.startedAt >= since))
+    .sort((a, b) => a.finishedAt! - b.finishedAt! || a.startedAt - b.startedAt || a.id.localeCompare(b.id))
+    .flatMap((s) => {
+      if (seen.has(s.id)) return [];
+      seen.add(s.id);
+      const log = s.exercises.find((e) => e.slotId === slotId);
+      // An attempted but skipped/incomplete exercise (including deload) breaks the streak.
+      return log ? [priorFromLog(log, plannedSetCount(s, slotId), s.deloadApplied)] : [];
+    });
 }
 
 export function finishSessionWithHistory(
@@ -651,18 +488,20 @@ export function finishSessionWithHistory(
 ): { session: Session; program: Program } {
   const overrideMap = new Map(overrides.map((o) => [o.slotId, o.weight]));
   const doneLogs = session.exercises.map((log) => {
-    const prior = priorsForSlot(history, log.slotId, now);
-    const decision = decideForLog(log, prior);
-    const hasWork = performanceSets(log).length > 0;
-    const edited = overrideMap.has(log.slotId)
-      ? overrideMap.get(log.slotId)!
-      : hasWork
-        ? decision.nextWeight
-        : log.plannedWeight;
-    const applied = applyDecision(log, decision, edited ?? null, session.deloadApplied || !hasWork);
-    if (!hasWork) {
-      return { ...applied, deloadSkipped: true, tagAfter: log.tagAfter, reason: "Подходы не записаны." };
+    const slot = findSlot(program, log.slotId)?.slot;
+    const locked = !slot || (slot.planEditedAt != null && slot.planEditedAt > session.startedAt);
+    const decision = decisionForSessionLog(session, log, history.filter((s) => s.id !== session.id), program);
+    if (session.deloadApplied || locked || !completeLog(session, log)) {
+      return { ...applyDecision(log, decision, log.plannedWeight, true), tagAfter: null,
+        reason: session.deloadApplied || locked ? decision.reason : "Неполные подходы или RIR. План без изменений.",
+        suggestReduce: false, suggestAddWeight: false, addWeightTo: null };
     }
+    const override = overrideMap.get(log.slotId);
+    const hasOverride = overrideMap.has(log.slotId) && (override === null || validValue(override)) && log.loadMode !== "time";
+    const next = hasOverride ? override! : decision.nextWeight;
+    if (decision.minReps === null && !hasOverride) return { ...applyDecision(log, decision, log.plannedWeight, true), tagAfter: null };
+    const applied = applyDecision(log, decision, next, false);
+    if (hasOverride && next !== decision.nextWeight) return { ...applied, reason: `${decision.reason} Вес выбран вручную.`, tagAfter: slot.coachTag, manualWeightOverride: true };
     return applied;
   });
 
@@ -692,7 +531,7 @@ export function finishSessionWithHistory(
 
   let deload = program.deload;
   let lastDeloadAt = program.lastDeloadAt;
-  if (deload) {
+  if (deload && session.deloadApplied) {
     const left = deload.sessionsLeft - 1;
     if (left <= 0) {
       deload = null;
@@ -707,24 +546,18 @@ export function finishSessionWithHistory(
 }
 
 export function recomputeEditedSession(session: Session, history: Session[], program: Program): { session: Session; program: Program } {
-  const others = history.filter((s) => s.id !== session.id);
-  const logs = session.exercises.map((log) => {
-    const prior = priorsForSlot(others, log.slotId, session.finishedAt ?? session.startedAt);
-    const decision = decideForLog(log, prior);
-    const hasWork = performanceSets(log).length > 0;
-    if (!hasWork || session.deloadApplied) {
-      return { ...log, deloadSkipped: true, reason: session.deloadApplied ? log.reason : "Подходы не записаны." };
-    }
-    const applied = applyDecision(log, decision, decision.nextWeight, false);
-    return applied;
+  const original = history.find((s) => s.id === session.id);
+  const exercises = session.exercises.map((log) => {
+    const old = original?.exercises.find((e) => e.slotId === log.slotId);
+    if (!old) return log;
+    const changed = JSON.stringify(old.sets) !== JSON.stringify(log.sets);
+    if (!changed) return old;
+    const corrected = { ...old, sets: log.sets, techniqueStable: false };
+    const e = evidence(inputForLog(corrected, [], plannedSetCount(session, log.slotId), session.deloadApplied));
+    // Correct actual results only. Do not replay old prescriptions or erase overrides.
+    return { ...corrected, minReps: e.minReps, missedBottom: e.missedBottom, usedWeight: e.signature ? e.weight : null };
   });
-  const nextSession: Session = { ...session, exercises: logs };
-  const merged = others.concat(nextSession);
-  const workouts = program.workouts.map((w) => ({
-    ...w,
-    slots: w.slots.map((slot) => restoreSlotFromHistory(slot, merged)),
-  }));
-  return { session: nextSession, program: { ...program, workouts } };
+  return { session: { ...session, exercises }, program };
 }
 
 export function createSession(program: Program, workoutId: string, id: string, now = Date.now()): Session {
@@ -735,7 +568,7 @@ export function createSession(program: Program, workoutId: string, id: string, n
     const sets = deload ? deloadSets(slot.sets, deload.setFactor) : slot.sets;
     const weight =
       deload && deload.weightFactor < 0.999
-        ? deloadWeight(slot.weight, deload.weightFactor, slot.increment)
+        ? deloadWeight(slot.weight, deload.weightFactor, slot.increment, slot.loadMode)
         : slot.weight;
     return { slot, sets, weight };
   });
@@ -762,6 +595,7 @@ export function createSession(program: Program, workoutId: string, id: string, n
       note: "",
       sets: Array.from({ length: sets }, () => emptySet(weight)),
       videoDone: slot.videoDone,
+      techniqueStable: false,
       repMin: slot.repMin,
       repMax: slot.repMax,
       repsAreMax: slot.repsAreMax,

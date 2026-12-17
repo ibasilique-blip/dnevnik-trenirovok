@@ -9,6 +9,10 @@ import {
   createSession,
   decide,
   deloadSets,
+  deloadWeight,
+  priorFromLog,
+  recomputeEditedSession,
+  priorsForSlot,
   epley,
   finishSessionWithHistory,
   formatNum,
@@ -22,237 +26,123 @@ import {
 import type { Program } from "./types";
 
 function sets(reps: number[], rir: number[] | number, weight: number | null): PerfSet[] {
-  return reps.map((rep, i) => ({
-    reps: rep,
-    rir: Array.isArray(rir) ? rir[i] : rir,
-    weight,
-  }));
+  return reps.map((rep, i) => ({ reps: rep, rir: Array.isArray(rir) ? rir[i] : rir, weight }));
 }
-
-const base = {
-  mode: "weight" as const,
-  repMin: 12,
-  repMax: 15,
-  repsAreMax: false,
-  weight: 25,
-  increment: 2.5,
-  prior: [],
-};
+function logged(weight: number | null, reps: number, rir: number) {
+  return Array.from({ length: 3 }, () => ({ weight, reps, rir, left: { reps: null, rir: null }, right: { reps: null, rir: null } }));
+}
+const base = { mode: "weight" as const, repMin: 12, repMax: 15, repsAreMax: false, weight: 25, increment: 2.5, expectedSets: 3, techniqueStable: true, prior: [] };
+// Build real historical evidence using the same log parser as production.
+function prior(input: Parameters<typeof decide>[0]) {
+  const log = { loadMode: input.mode, repMin: input.repMin, repMax: input.repMax, repsAreMax: input.repsAreMax, plannedWeight: input.weight, increment: input.increment, unilateral: false, contentKey: null, techniqueStable: input.techniqueStable, deloadSkipped: false,
+    sets: input.sets.map((s) => ({ ...s, left: { reps: null, rir: null }, right: { reps: null, rir: null } })) } as import("./types").ExerciseLog;
+  return priorFromLog(log, input.expectedSets, input.deload);
+}
+const good = { ...base, sets: sets([15, 15, 15], 2, 25) };
 
 describe("double progression", () => {
-  it("increases when every set hits the top with RIR at least 1", () => {
-    const d = decide({ ...base, sets: sets([15, 15, 15], 2, 25) });
-    expect(d.tag).toBe("increase");
-    expect(d.nextWeight).toBe(27.5);
-    expect(d.suggestReduce).toBe(false);
-    expect(d.nextRepMin).toBe(12);
-    expect(d.reason).toMatch(/нижней границы/);
+  it("holds after the first success; adds one step after the second", () => {
+    expect(decide(good)).toMatchObject({ tag: "keep", nextWeight: 25 });
+    expect(decide({ ...good, prior: [prior(good)] })).toMatchObject({ tag: "increase", nextWeight: 27.5, nextRepMin: 12 });
   });
-
-  it("treats RIR 4 as enough reserve to progress", () => {
-    const d = decide({ ...base, sets: sets([15, 16, 15], 4, 25) });
-    expect(d.tag).toBe("increase");
-    expect(d.nextWeight).toBe(27.5);
+  it("accepts RIR 4 but not RIR 1 on either session", () => {
+    const high = { ...good, sets: sets([15, 16, 15], 4, 25) };
+    const low = { ...good, sets: sets([15, 15, 15], [2, 1, 2], 25) };
+    expect(decide({ ...high, prior: [prior(good)] }).nextWeight).toBe(27.5);
+    expect(decide({ ...low, prior: [prior(good)] }).nextWeight).toBe(25);
+    expect(decide({ ...good, prior: [prior(low)] }).nextWeight).toBe(25);
   });
-
-  it("keeps the weight when sets land inside the range", () => {
-    const d = decide({ ...base, sets: sets([13, 14, 15], 2, 25) });
-    expect(d.tag).toBe("keep");
-    expect(d.nextWeight).toBe(25);
+  it("requires explicit technique confirmation on both sessions", () => {
+    for (const techniqueStable of [undefined, false]) {
+      const unconfirmed = { ...good, techniqueStable };
+      expect(decide({ ...unconfirmed, prior: [prior(good)] }).nextWeight).toBe(25);
+      expect(decide({ ...good, prior: [prior(unconfirmed)] }).nextWeight).toBe(25);
+    }
   });
-
-  it("consolidates at the bottom of the range", () => {
-    const d = decide({ ...base, sets: sets([12, 12, 12], 2, 25) });
-    expect(d.tag).toBe("consolidate");
-    expect(d.nextWeight).toBe(25);
+  it("does not credit legacy summary flags, even for high reps", () => {
+    expect(decide({ ...good, prior: [{ weight: 25, minReps: 15, missedBottom: false }] }).nextWeight).toBe(25);
   });
-
-  it("does not increase when the top is hit with RIR 0", () => {
-    const d = decide({ ...base, sets: sets([15, 15, 15], 0, 25) });
-    expect(d.tag).toBe("consolidate");
-    expect(d.nextWeight).toBe(25);
+  it("holds partial sets, mixed weights, missing load, and changed prescriptions", () => {
+    const partial = { ...good, sets: good.sets.slice(0, 2) };
+    const mixed = { ...good, sets: [...good.sets.slice(0, 2), { ...good.sets[2], weight: 20 }] };
+    const missing = { ...good, sets: sets([15, 15, 15], 2, null) };
+    const changed = { ...good, weight: 20, sets: sets([15, 15, 15], 2, 20) };
+    const otherRange = { ...good, repMin: 10 };
+    for (const input of [partial, mixed, missing]) {
+      expect(decide({ ...input, prior: [prior(good)] })).toMatchObject({ nextWeight: 25, suggestReduce: false });
+      expect(decide({ ...good, prior: [prior(good), prior(input)] }).nextWeight).toBe(25);
+    }
+    for (const input of [changed, otherRange]) expect(decide({ ...good, prior: [prior(input)] }).nextWeight).toBe(25);
   });
-
-  it("consolidates a single miss and waits for a second one", () => {
-    const d = decide({ ...base, sets: sets([10, 11, 12], 2, 25) });
-    expect(d.tag).toBe("consolidate");
-    expect(d.suggestReduce).toBe(false);
-    expect(d.missedBottom).toBe(true);
-    expect(d.nextWeight).toBe(25);
+  it("does not count missing RIR or missing unilateral sides", () => {
+    const one = { weight: 25, reps: null, rir: null, left: { reps: 15, rir: 3 }, right: { reps: null, rir: null } };
+    expect(performanceSets({ unilateral: true, sets: [one] })).toEqual([]);
+    expect(performanceSets({ unilateral: true, sets: [{ ...one, right: { reps: 15, rir: null } }] })).toEqual([]);
+    expect(performanceSets({ unilateral: true, sets: [{ ...one, right: { reps: 12, rir: 1 } }] })).toEqual([{ reps: 12, rir: 1, weight: 25 }]);
+    expect(performanceSets({ unilateral: false, sets: [{ ...one, reps: 15 }] })).toEqual([]);
   });
-
-  it("suggests about 10% off after two missed bottoms", () => {
-    const d = decide({
-      ...base,
-      prior: [{ weight: 25, minReps: 10, missedBottom: true }],
-      sets: sets([11, 11, 12], 1, 25),
-    });
-    expect(d.suggestReduce).toBe(true);
-    expect(d.tag).toBe("consolidate");
-    expect(d.nextWeight).toBe(22.5);
+  it("keeps in-range work and consolidates bottom or RIR zero", () => {
+    expect(decide({ ...good, sets: sets([13, 14, 15], 2, 25) }).tag).toBe("keep");
+    expect(decide({ ...good, sets: sets([12, 12, 12], 2, 25) }).tag).toBe("consolidate");
+    expect(decide({ ...good, sets: sets([15, 15, 15], 0, 25) }).tag).toBe("consolidate");
   });
-
-  it("suggests a cut when three sessions make no progress", () => {
-    const d = decide({
-      ...base,
-      prior: [
-        { weight: 25, minReps: 13, missedBottom: false },
-        { weight: 25, minReps: 13, missedBottom: false },
-      ],
-      sets: sets([13, 13, 13], 2, 25),
-    });
-    expect(d.suggestReduce).toBe(true);
-    expect(d.nextWeight).toBe(22.5);
+  it("reduces after two comparable misses, not after one or across a weight change", () => {
+    const miss = { ...good, sets: sets([10, 11, 12], 1, 25) };
+    expect(decide(miss)).toMatchObject({ missedBottom: true, suggestReduce: false, nextWeight: 25 });
+    expect(decide({ ...miss, prior: [prior(miss)] })).toMatchObject({ suggestReduce: true, nextWeight: 22.5 });
+    expect(decide({ ...miss, prior: [prior({ ...miss, weight: 20, sets: sets([10, 11, 12], 1, 20) })] }).suggestReduce).toBe(false);
   });
-
-  it("does not call a stall if reps climbed inside the window", () => {
-    const d = decide({
-      ...base,
-      prior: [
-        { weight: 25, minReps: 12, missedBottom: false },
-        { weight: 25, minReps: 14, missedBottom: false },
-      ],
-      sets: sets([13, 14, 14], 2, 25),
-    });
-    expect(d.suggestReduce).toBe(false);
-    expect(d.tag).toBe("keep");
+  it("reduces after a genuine three-session plateau but not at the top or after an increase in reps", () => {
+    const flat = { ...good, sets: sets([13, 13, 13], 2, 25) };
+    expect(decide({ ...flat, prior: [prior(flat), prior(flat)] }).nextWeight).toBe(22.5);
+    expect(decide({ ...flat, prior: [prior(flat), prior({ ...flat, sets: sets([14, 14, 14], 2, 25) })] }).suggestReduce).toBe(false);
+    const topLowRir = { ...good, sets: sets([15, 15, 15], 1, 25) };
+    expect(decide({ ...topLowRir, prior: [prior(topLowRir), prior(topLowRir)] }).suggestReduce).toBe(false);
   });
-
-  it("establishes a weight, then steps up from what was lifted", () => {
-    const d = decide({
-      ...base,
-      weight: null,
-      repMin: 8,
-      repMax: 12,
-      increment: 2.5,
-      sets: sets([12, 12, 12], 2, 20),
-    });
-    expect(d.tag).toBe("increase");
-    expect(d.nextWeight).toBe(22.5);
+  it("does not invent a weight or a step", () => {
+    expect(decide({ ...good, weight: null }).nextWeight).toBeNull();
+    expect(decide({ ...good, increment: 0, prior: [prior(good)] }).nextWeight).toBe(25);
   });
 });
 
-describe("assisted and bodyweight", () => {
-  it("lowers the gravitron stack when the set is owned", () => {
-    const d = decide({
-      mode: "assisted",
-      repMin: 8,
-      repMax: 12,
-      repsAreMax: false,
-      weight: 49.5,
-      increment: 2.5,
-      prior: [],
-      sets: sets([12, 12, 12], 2, 49.5),
-    });
-    expect(d.tag).toBe("increase");
-    expect(d.nextWeight).toBe(47);
+describe("assisted, bodyweight, time and deload", () => {
+  const assisted = { ...base, mode: "assisted" as const, weight: 49.5, sets: sets([15, 15, 15], 2, 49.5) };
+  it("reduces assistance by one step only after two successes", () => {
+    expect(decide(assisted).nextWeight).toBe(49.5);
+    expect(decide({ ...assisted, prior: [prior(assisted)] }).nextWeight).toBe(47);
+    const low = { ...assisted, weight: 1, sets: sets([15, 15, 15], 2, 1) };
+    expect(decide({ ...low, prior: [prior(low)] }).nextWeight).toBe(0);
+    const zero = { ...low, weight: 0, sets: sets([15, 15, 15], 2, 0) };
+    expect(decide({ ...zero, prior: [prior(zero)] })).toMatchObject({ tag: "keep", nextWeight: 0 });
+    const miss = { ...assisted, sets: sets([10, 10, 10], 1, 49.5) };
+    expect(decide({ ...miss, prior: [prior(miss)] }).nextWeight).toBeGreaterThan(49.5);
   });
-
-  it("stops at zero assistance", () => {
-    const d = decide({
-      mode: "assisted",
-      repMin: 8,
-      repMax: 12,
-      repsAreMax: false,
-      weight: 2.5,
-      increment: 2.5,
-      prior: [],
-      sets: sets([12, 12, 12], 2, 2.5),
-    });
-    expect(d.nextWeight).toBe(0);
+  it("uses the same rule for max and fixed-range bodyweight work; extra weight is opt-in", () => {
+    const body = { ...base, mode: "bodyweight" as const, weight: null, sets: sets([16, 16, 16], 2, null) };
+    for (const input of [body, { ...body, repMin: 0, repMax: 0, repsAreMax: true }]) {
+      expect(decide(input).suggestAddWeight).toBe(false);
+      expect(decide({ ...input, prior: [prior(input)] })).toMatchObject({ suggestAddWeight: true, addWeightTo: 2.5, nextWeight: null });
+    }
+    const zero = { ...body, weight: 0, sets: sets([16, 16, 16], 2, 0) };
+    expect(decide({ ...zero, prior: [prior(body)] }).suggestAddWeight).toBe(true);
+    const weighted = { ...body, weight: 5, sets: sets([15, 15, 15], 2, 5) };
+    expect(decide({ ...weighted, prior: [prior(weighted)] }).nextWeight).toBe(7.5);
   });
-
-  it("adds assistance after two misses", () => {
-    const d = decide({
-      mode: "assisted",
-      repMin: 8,
-      repMax: 12,
-      repsAreMax: false,
-      weight: 40,
-      increment: 2.5,
-      prior: [{ weight: 40, minReps: 6, missedBottom: true }],
-      sets: sets([6, 6, 7], 1, 40),
-    });
-    expect(d.suggestReduce).toBe(true);
-    expect(d.nextWeight).toBeGreaterThan(40);
+  it("increases time after two successes and shortens it after two misses", () => {
+    const time = { ...base, mode: "time" as const, weight: null, repMin: 30, repMax: 45, sets: sets([45, 45, 45], 2, null) };
+    expect(decide(time).nextRepMax).toBe(45);
+    expect(decide({ ...time, prior: [prior(time)] })).toMatchObject({ nextRepMin: 35, nextRepMax: 50 });
+    const miss = { ...time, sets: sets([20, 22, 25], 1, null) };
+    expect(decide({ ...miss, prior: [prior(miss)] })).toMatchObject({ nextRepMin: 25, nextRepMax: 40, suggestReduce: true });
   });
-
-  it("keeps bodyweight max work as reps until the threshold", () => {
-    const d = decide({
-      mode: "bodyweight",
-      repMin: 0,
-      repMax: 0,
-      repsAreMax: true,
-      weight: null,
-      increment: 2.5,
-      prior: [{ weight: null, minReps: 10, missedBottom: false }],
-      sets: sets([12, 12, 12], 2, null),
-    });
-    expect(d.tag).toBe("keep");
-    expect(d.suggestAddWeight).toBe(false);
-    expect(d.nextWeight).toBeNull();
-  });
-
-  it("suggests adding weight once max reps are high with reserve", () => {
-    const d = decide({
-      mode: "bodyweight",
-      repMin: 0,
-      repMax: 0,
-      repsAreMax: true,
-      weight: null,
-      increment: 2.5,
-      prior: [],
-      sets: sets([16, 16, 16], 2, null),
-    });
-    expect(d.tag).toBe("increase");
-    expect(d.suggestAddWeight).toBe(true);
-    expect(d.addWeightTo).toBe(2.5);
-    expect(d.nextWeight).toBeNull();
-  });
-
-  it("consolidates bodyweight work done with no reserve", () => {
-    const d = decide({
-      mode: "bodyweight",
-      repMin: 0,
-      repMax: 0,
-      repsAreMax: true,
-      weight: null,
-      increment: 2.5,
-      prior: [{ weight: null, minReps: 12, missedBottom: false }],
-      sets: sets([12, 12, 12], 0, null),
-    });
-    expect(d.tag).toBe("consolidate");
-    expect(d.suggestAddWeight).toBe(false);
-  });
-
-  it("shifts a time range up, and shortens it after two misses", () => {
-    const up = decide({
-      mode: "time",
-      repMin: 30,
-      repMax: 45,
-      repsAreMax: false,
-      weight: null,
-      increment: 5,
-      prior: [],
-      sets: sets([45, 45, 45], 2, null),
-    });
-    expect(up.tag).toBe("increase");
-    expect(up.nextRepMin).toBe(35);
-    expect(up.nextRepMax).toBe(50);
-
-    const down = decide({
-      mode: "time",
-      repMin: 30,
-      repMax: 45,
-      repsAreMax: false,
-      weight: null,
-      increment: 5,
-      prior: [{ weight: null, minReps: 20, missedBottom: true }],
-      sets: sets([20, 22, 25], 1, null),
-    });
-    expect(down.suggestReduce).toBe(true);
-    expect(down.nextRepMin).toBe(25);
-    expect(down.nextRepMax).toBe(40);
+  it("deload never changes normal plan or credits a success", () => {
+    const deload = { ...good, deload: true };
+    expect(decide({ ...deload, prior: [prior(good)] })).toMatchObject({ nextWeight: 25, suggestReduce: false, suggestAddWeight: false });
+    expect(decide({ ...good, prior: [prior(good), prior(deload)] }).nextWeight).toBe(25);
+    expect(deloadWeight(50, 0.9, 2.5, "weight")).toBe(45);
+    expect(deloadWeight(50, 0.9, 2.5, "assisted")).toBe(55);
+    expect(deloadWeight(0, 0.9, 2.5, "assisted")).toBe(2.5);
+    expect(deloadWeight(null, 0.9, 2.5, "bodyweight")).toBeNull();
   });
 });
 
@@ -448,23 +338,67 @@ describe("finish session wiring", () => {
     return program;
   }
 
-  it("writes the next hammer weight onto the plan", () => {
+  it("writes the next weight only after two confirmed sessions", () => {
     const program = tiny("weight");
-    const session = createSession(program, "w1", "s1", 10);
-    session.exercises[0].sets = [0, 1, 2].map(() => ({
-      weight: 25,
-      reps: 15,
-      rir: 2,
-      left: { reps: null, rir: null },
-      right: { reps: null, rir: null },
-    }));
-    const result = finishSessionWithHistory(session, program, [], [], 20);
-    expect(result.program.workouts[0].slots[0].weight).toBe(27.5);
-    expect(result.program.workouts[0].slots[0].coachTag).toBe("increase");
-    expect(result.program.nextIndex).toBe(0);
-    expect(result.session.status).toBe("done");
+    const a = createSession(program, "w1", "s1", 10);
+    a.exercises[0].sets = logged(25, 15, 2);
+    a.exercises[0].techniqueStable = true;
+    const first = finishSessionWithHistory(a, program, [], [], 20);
+    expect(first.program.workouts[0].slots[0].weight).toBe(25);
+    const b = createSession(first.program, "w1", "s2", 30);
+    b.exercises[0].sets = logged(25, 15, 2);
+    b.exercises[0].techniqueStable = true;
+    const second = finishSessionWithHistory(b, first.program, [first.session], [], 40);
+    expect(second.program.workouts[0].slots[0].weight).toBe(27.5);
+    expect(second.program.workouts[0].slots[0].seedWeight).toBe(25);
+    expect(first.session.exercises[0].appliedWeight).toBe(25);
+  });
+  it("does not alter a prescription for a partial or deload session", () => {
+    const program = tiny("weight");
+    const a = createSession(program, "w1", "s1", 10);
+    a.exercises[0].sets[0] = logged(25, 15, 2)[0];
+    a.exercises[0].techniqueStable = true;
+    const partial = finishSessionWithHistory(a, program, [], [], 20);
+    expect(partial.program.workouts[0].slots[0]).toEqual(program.workouts[0].slots[0]);
+    expect(partial.session.exercises[0].sets).toEqual(a.exercises[0].sets);
+    const assisted = tiny("assisted");
+    assisted.deload = { sessionsLeft: 1, setFactor: 0.6, weightFactor: 0.9 };
+    const d = createSession(assisted, "w1", "d", 30);
+    expect(d.exercises[0].plannedWeight).toBeGreaterThan(49.5);
+    const result = finishSessionWithHistory(d, assisted, [], [], 40);
+    expect(result.program.workouts[0].slots[0]).toEqual(assisted.workouts[0].slots[0]);
   });
 
+  it("keeps the existing applied plan on history edits and clears invalidated technique", () => {
+    const program = tiny("weight");
+    const a = createSession(program, "w1", "s1", 10);
+    a.exercises[0].sets = logged(25, 15, 2);
+    a.exercises[0].techniqueStable = true;
+    const first = finishSessionWithHistory(a, program, [], [{ slotId: "x", weight: 30 }], 20);
+    const draft = structuredClone(first.session);
+    draft.exercises[0].sets[0].reps = 14;
+    const edited = recomputeEditedSession(draft, [first.session], first.program);
+    expect(edited.program).toBe(first.program);
+    expect(edited.session.exercises[0]).toMatchObject({ appliedWeight: 30, techniqueStable: false, manualWeightOverride: true });
+    expect(first.session.exercises[0].sets[0].reps).toBe(15);
+    expect(priorsForSlot([edited.session], "x", 30)[0].qualified).toBe(false);
+  });
+  it("does not double-count the same session and keeps manual plan edits", () => {
+    const program = tiny("weight");
+    const a = createSession(program, "w1", "s1", 10);
+    a.exercises[0].sets = logged(25, 15, 2);
+    a.exercises[0].techniqueStable = true;
+    const first = finishSessionWithHistory(a, program, [], [], 20);
+    expect(priorsForSlot([first.session, first.session], "x", 30)).toHaveLength(1);
+    const b = createSession(first.program, "w1", "s2", 30);
+    b.exercises[0].sets = logged(25, 15, 2);
+    b.exercises[0].techniqueStable = true;
+    const slot = first.program.workouts[0].slots[0];
+    slot.weight = 32.5;
+    slot.planEditedAt = 35;
+    const second = finishSessionWithHistory(b, first.program, [first.session], [], 40);
+    expect(second.program.workouts[0].slots[0]).toEqual(slot);
+  });
   it("keeps an override the user typed on the review screen", () => {
     const program = tiny("weight");
     const session = createSession(program, "w1", "s1", 10);

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { ExerciseLog, LoggedSet, Session } from "../types";
-import { decideForLog, findSlot, formatLogSummary, formatNum, formatRepRange, performanceSets, priorsForSlot, slotLabel } from "../logic";
+import { completeLog, decisionForSessionLog, findSlot, formatLogSummary, formatNum, formatRepRange, performanceSets, slotLabel } from "../logic";
 import { beep, holdScreen, releaseScreen, unlockAudio, vibrate } from "../feedback";
 import { DecimalInput, RirPicker, Tag, TopBar } from "../parts";
 
@@ -87,7 +87,7 @@ export function SessionScreen() {
       exercises: s.exercises.map((e) =>
         e.slotId !== log!.slotId
           ? e
-          : { ...e, sets: e.sets.map((item, index) => (index === step.setIndex ? recipe(item) : item)) },
+          : { ...e, techniqueStable: false, sets: e.sets.map((item, index) => (index === step.setIndex ? recipe(item) : item)) },
       ),
     }));
   }
@@ -350,17 +350,9 @@ function Review({ session }: { session: Session }) {
   const diary = useDiary();
   const nav = useNav();
   const history = diary.sessions.filter((s) => s.status === "done" && s.id !== session.id);
-  const decisions = useMemo(
-    () => session.exercises.map((log) => decideForLog(log, priorsForSlot(history, log.slotId, Date.now()))),
-    [session.exercises, history],
-  );
-  const [weights, setWeights] = useState<Record<string, number | null>>(() => {
-    const init: Record<string, number | null> = {};
-    session.exercises.forEach((log, i) => {
-      init[log.slotId] = decisions[i]?.nextWeight ?? log.plannedWeight;
-    });
-    return init;
-  });
+  const decisions = session.exercises.map((log) => decisionForSessionLog(session, log, history, diary.program!));
+  const [weights, setWeights] = useState<Record<string, number | null>>({});
+
   const [note, setNote] = useState(session.note);
 
   return (
@@ -373,8 +365,9 @@ function Review({ session }: { session: Session }) {
           key={log.slotId}
           log={log}
           decision={decisions[index]}
-          weight={weights[log.slotId] ?? null}
-          locked={session.deloadApplied}
+          weight={Object.prototype.hasOwnProperty.call(weights, log.slotId) ? weights[log.slotId] : decisions[index].nextWeight}
+          locked={session.deloadApplied || !completeLog(session, log) || !findSlot(diary.program!, log.slotId) || (findSlot(diary.program!, log.slotId)?.slot.planEditedAt ?? 0) > session.startedAt}
+          onTechnique={(stable) => diary.patchActive((s) => ({ ...s, exercises: s.exercises.map((item) => item.slotId === log.slotId ? { ...item, techniqueStable: stable } : item) }))}
           onWeight={(n) => setWeights((cur) => ({ ...cur, [log.slotId]: n }))}
         />
       ))}
@@ -389,7 +382,7 @@ function Review({ session }: { session: Session }) {
           onClick={() => {
             diary.finishActive(
               note,
-              session.exercises.map((log) => ({ slotId: log.slotId, weight: weights[log.slotId] ?? null })),
+              Object.entries(weights).map(([slotId, weight]) => ({ slotId, weight })),
             );
             nav.go({ name: "home", toast: true });
           }}
@@ -407,18 +400,22 @@ function ReviewRow({
   weight,
   locked,
   onWeight,
+  onTechnique,
 }: {
   log: ExerciseLog;
-  decision: ReturnType<typeof decideForLog>;
+  decision: ReturnType<typeof decisionForSessionLog>;
   weight: number | null;
   locked: boolean;
   onWeight: (n: number | null) => void;
+  onTechnique: (stable: boolean) => void;
 }) {
   const worked = performanceSets(log).length > 0;
   return (
     <article className="card">
       <h2>{log.name}</h2>
-      {worked ? <Tag tag={decision.tag} /> : <p className="meta">Пусто</p>}
+      {worked ? <Tag tag={decision.tag} /> : <p className="meta">Нет полностью записанных подходов</p>}
+      {!locked && worked && <label className="check"><input type="checkbox" checked={log.techniqueStable === true} onChange={(e) => onTechnique(e.target.checked)} />Техника стабильна во всех подходах</label>}
+      {locked && <p className="hint">{decision.reason}</p>}
       {worked && (
         <details className="fold">
           <summary>Почему</summary>

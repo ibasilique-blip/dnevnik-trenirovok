@@ -133,6 +133,9 @@ export interface ExerciseLog {
   letter: string;
   note: string;
   sets: LoggedSet[];
+  /** Explicit confirmation for this exercise in this session; missing = unconfirmed. */
+  techniqueStable?: boolean;
+  manualWeightOverride?: boolean;
   videoDone: boolean;
   repMin: number;
   repMax: number;
