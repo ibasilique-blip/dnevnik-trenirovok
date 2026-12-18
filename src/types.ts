@@ -22,6 +22,8 @@ export type MuscleId =
   | "quads"
   | "hamstrings"
   | "adductors"
+  | "abductors"
+  | "tibialis"
   | "calves";
 
 export interface MuscleMap {
@@ -206,6 +208,8 @@ export const MUSCLE_LABELS: Record<MuscleId, string> = {
   quads: "Квадрицепс",
   hamstrings: "Бицепс бедра",
   adductors: "Приводящие",
+  abductors: "Отводящие мышцы бедра",
+  tibialis: "Передняя большеберцовая",
   calves: "Икры",
 };
 

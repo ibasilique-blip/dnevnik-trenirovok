@@ -487,3 +487,36 @@ label.lbl { display: block; margin: 16px 0 8px; color: var(--muted); font-size: 
 @media (prefers-reduced-motion: reduce) {
   .rest { animation: none; }
 }
+
+/* Local directory */
+.guide-tabs, .guide-controls, .guide-count, .guide-mark { display:flex; align-items:center; }
+.guide-tabs { justify-content:space-between; gap:8px; margin:4px 0 15px; border-bottom:1px solid var(--line); }
+.guide-tabs button { font-size:clamp(13px, 3.9vw, 16px); min-height:45px; color:var(--muted); font-weight:600; border-bottom:2px solid transparent; }
+.guide-tabs [aria-pressed=true] { color:var(--text); border-color:var(--orange); }
+.guide-search { position:relative; }
+.guide-search svg { position:absolute; left:14px; top:14px; color:var(--muted); pointer-events:none; }
+.guide-search input { padding-left:44px; min-width:0; }
+.guide-controls { gap:6px; margin-top:10px; flex-wrap:wrap; }
+.guide-pick { flex:1 0 auto; max-width:100%; min-height:44px; padding:0 11px; display:flex; align-items:center; justify-content:space-between; position:relative; background:var(--elev); font-size:15px; border-radius:12px; }
+.guide-pick::after { content:""; width:6px; height:6px; margin:-3px 1px 0 8px; border:solid var(--muted); border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.guide-pick.selected { background:#42271c; color:#ffb596; }
+.guide-pick select { position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px; }
+.guide-pick:focus-within { outline:2px solid var(--orange); }
+.guide-count { justify-content:space-between; min-height:51px; color:var(--muted); font-size:14px; }
+.guide-count button { color:#ff976e; font-weight:600; min-height:44px; }
+.guide-row { padding:13px 0; overflow-wrap:anywhere; }
+.guide-row small { font-size:14px; margin-top:4px; }
+.guide-mark { font-size:24px; color:#aaaab2; gap:8px; }
+.guide-mark i { width:7px; height:7px; background:var(--orange); border-radius:50%; }
+.guide-sr { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+.guide-more { width:100%; margin-top:12px; }
+.guide-in, .guide-meta { font-size:15px; color:#ff976e; margin:14px 0 4px; }
+.guide-cue { margin:16px 0; line-height:1.5; }
+.guide-add span.lbl { display:block; margin:14px 0 6px; font-size:15px; color:var(--muted); }
+.guide-add label, .guide-add input { min-width:0; }
+.guide-add p.hint { margin-top:18px; }
+.guide-add .error { margin-bottom:30px; }
+@media (max-width:359px) {
+  .guide-pick { font-size:14px; padding:0 7px; }
+  .guide-tabs { gap:4px; }
+}

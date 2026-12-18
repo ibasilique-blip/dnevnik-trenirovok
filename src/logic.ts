@@ -213,6 +213,7 @@ export function decide(input: DecisionInput): Decision {
     usedWeight: e.signature ? e.weight : null,
     reason: "План без изменений: недостаточно сопоставимых данных.",
   };
+  if (manualEntry(input.contentKey)) return { ...result, reason: "Объём задаётся вручную. План без изменений." };
   if (input.deload) return { ...result, reason: "Разгрузка. План без изменений." };
   if (!e.signature || e.minReps === null) return result;
   const prev = input.prior.at(-1);
@@ -281,9 +282,18 @@ export function decisionForSessionLog(session: Session, log: ExerciseLog, histor
   return locked ? { ...d, nextWeight: slot?.weight ?? log.plannedWeight, reason: "Назначение изменено или удалено. Автоматически не меняем план." } : d;
 }
 
+// Conditioning, mobility and drills have no strength progression or invented RIR.
+export function manualEntry(key: string | null | undefined): boolean {
+  return typeof key === "string" && key.startsWith("db:manual:");
+}
+
 export function completeLog(session: Session, log: ExerciseLog): boolean {
   const count = plannedSetCount(session, log.slotId);
-  return count > 0 && log.sets.length === count && performanceSets(log).length === count;
+  if (count < 1 || log.sets.length !== count) return false;
+  if (manualEntry(log.contentKey)) return log.sets.every(s =>
+    (!(log.loadMode === "weight" || log.loadMode === "assisted") || validValue(s.weight)) &&
+    (log.unilateral ? validValue(s.left?.reps) && validValue(s.right?.reps) : validValue(s.reps)));
+  return performanceSets(log).length === count;
 }
 
 export function applyDecision(log: ExerciseLog, decision: Decision, nextWeight: number | null, deload: boolean): ExerciseLog {
@@ -491,6 +501,9 @@ export function finishSessionWithHistory(
     const slot = findSlot(program, log.slotId)?.slot;
     const locked = !slot || (slot.planEditedAt != null && slot.planEditedAt > session.startedAt);
     const decision = decisionForSessionLog(session, log, history.filter((s) => s.id !== session.id), program);
+    if (manualEntry(log.contentKey)) {
+      return { ...applyDecision(log, decision, log.plannedWeight, true), tagAfter: null };
+    }
     if (session.deloadApplied || locked || !completeLog(session, log)) {
       return { ...applyDecision(log, decision, log.plannedWeight, true), tagAfter: null,
         reason: session.deloadApplied || locked ? decision.reason : "Неполные подходы или RIR. План без изменений.",
@@ -565,10 +578,11 @@ export function createSession(program: Program, workoutId: string, id: string, n
   if (!workout) throw new Error("Нет такой тренировки");
   const deload = program.deload;
   const slots = workout.slots.map((slot) => {
-    const sets = deload ? deloadSets(slot.sets, deload.setFactor) : slot.sets;
+    const strengthDeload = deload && !manualEntry(slot.contentKey) ? deload : null;
+    const sets = strengthDeload ? deloadSets(slot.sets, strengthDeload.setFactor) : slot.sets;
     const weight =
-      deload && deload.weightFactor < 0.999
-        ? deloadWeight(slot.weight, deload.weightFactor, slot.increment, slot.loadMode)
+      strengthDeload && strengthDeload.weightFactor < 0.999
+        ? deloadWeight(slot.weight, strengthDeload.weightFactor, slot.increment, slot.loadMode)
         : slot.weight;
     return { slot, sets, weight };
   });

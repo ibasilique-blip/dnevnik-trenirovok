@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
+import { formatRepRange } from "../logic";
 import type { ExerciseSlot, LoadMode, MuscleMap } from "../types";
 import { ALL_MUSCLES, MUSCLE_LABELS } from "../types";
 import { musclesFor } from "../catalog";
@@ -22,7 +23,7 @@ export function EditorScreen({ workoutId }: { workoutId: string }) {
               {slotIndexLabel(slot)} {slot.name}
             </strong>
             <small>
-              {slot.sets} × {slot.repsAreMax ? "max" : `${slot.repMin}–${slot.repMax}`}
+              {slot.sets} × {formatRepRange(slot)}
               {slot.trial ? " · на пробу" : ""}
             </small>
           </button>
@@ -34,16 +35,20 @@ export function EditorScreen({ workoutId }: { workoutId: string }) {
           </button>
         </div>
       ))}
+      <button type="button" className="btn-primary" style={{ marginTop: 16 }}
+        onClick={() => nav.push({ name: "library", workoutId })}>
+        Выбрать из каталога
+      </button>
       <button
         type="button"
-        className="btn-primary"
+        className="btn-ghost"
         style={{ marginTop: 16 }}
         onClick={() => {
           const id = diary.addBlank(workoutId);
           if (id) nav.push({ name: "slot", workoutId, slotId: id });
         }}
       >
-        Добавить упражнение
+        Создать своё упражнение
       </button>
     </div>
   );
@@ -108,11 +113,11 @@ export function SlotEditor({ workoutId, slotId }: { workoutId: string; slotId: s
       </div>
       <div className="pair">
         <div>
-          <label className="lbl">Повторы от</label>
+          <label className="lbl">{slot.loadMode === "time" ? "Секунды от" : "Повторы от"}</label>
           <DecimalInput label="Минимум" value={slot.repMin} onValue={(n) => patch({ repMin: Math.round(n ?? 0), seedRepMin: slot.seedRepMin })} />
         </div>
         <div>
-          <label className="lbl">Повторы до</label>
+          <label className="lbl">{slot.loadMode === "time" ? "Секунды до" : "Повторы до"}</label>
           <DecimalInput label="Максимум" value={slot.repMax} onValue={(n) => patch({ repMax: Math.round(n ?? 0) })} />
         </div>
       </div>

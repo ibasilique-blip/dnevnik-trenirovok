@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import { mediaFor, musclesFor, techniqueFor, type ExerciseMedia } from "../catalog";
@@ -6,7 +6,9 @@ import { formatNum, formatRepRange, safeHttpUrl, youtubeSearchUrl } from "../log
 import { MuscleFigure, MuscleLegend, Tag, TopBar, muscleTitle } from "../parts";
 import type { ExerciseSlot, Technique } from "../types";
 
-function MediaSlot({ media }: { media: ExerciseMedia | null }) {
+const QuickCue = lazy(() => import("./Library").then(m => ({ default: m.QuickCue })));
+
+export function MediaSlot({ media }: { media: ExerciseMedia | null }) {
   if (!media) return null;
   const stills = !media.video && media.stills?.length === 2 ? media.stills : null;
   if (!media.video && !stills && !media.equipment) return null;
@@ -40,7 +42,7 @@ function targetOf(slot: Pick<ExerciseSlot, "loadMode" | "weight" | "repMin" | "r
   const reps = formatRepRange(slot);
   if (slot.loadMode === "assisted") return `${slot.sets} × ${reps} · помощь ${formatNum(slot.weight)}`;
   if (slot.loadMode === "bodyweight" && slot.weight == null) return `${slot.sets} × ${reps}`;
-  if (slot.loadMode === "time") return `${slot.sets} × ${reps}`;
+  if (slot.loadMode === "time" || slot.weight == null) return `${slot.sets} × ${reps}`;
   return `${slot.sets} × ${reps} · ${formatNum(slot.weight)} кг`;
 }
 
@@ -90,7 +92,9 @@ export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId:
       <details className="fold">
         <summary>Техника</summary>
         <div className="body">
-          {technique ? <TechniqueBlock technique={technique} /> : <p className="empty">Нет справочника.</p>}
+          {technique ? <TechniqueBlock technique={technique} /> : slot.contentKey?.startsWith("db:") ?
+            <Suspense fallback={<p>Загрузка…</p>}><QuickCue contentKey={slot.contentKey} /></Suspense> :
+            <p className="empty">Нет справочника.</p>}
         </div>
       </details>
       {siblings.length > 0 && (
@@ -187,73 +191,7 @@ export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId:
   );
 }
 
-export function LibraryDetailScreen({ libraryId }: { libraryId: string }) {
-  const diary = useDiary();
-  const nav = useNav();
-  const item = diary.program!.library.find((entry) => entry.id === libraryId);
-  const [pick, setPick] = useState(false);
-  if (!item) return <p className="empty">Нет в списке.</p>;
-  const map = musclesFor({ contentKey: item.contentKey, muscleOverride: null });
-  const technique = techniqueFor(item.contentKey);
-  const media = mediaFor(item.contentKey);
-  return (
-    <div>
-      <TopBar title="Проба" onBack={() => nav.pop()} />
-      <MediaSlot media={media} />
-      <h1 className="session-name">{item.name}</h1>
-      <p className="target">
-        {item.sets} × {formatRepRange(item)}
-      </p>
-      {item.blurb && <p className="meta clamp">{item.blurb}</p>}
-      <details className="fold">
-        <summary>Мышцы</summary>
-        <div className="body">
-          <div className="map-full">
-            <MuscleFigure map={map} title={muscleTitle(item.name, map)} />
-            <MuscleLegend map={map} />
-          </div>
-        </div>
-      </details>
-      <details className="fold">
-        <summary>Техника</summary>
-        <div className="body">{technique && <TechniqueBlock technique={technique} />}</div>
-      </details>
-      {item.suggestion && (
-        <details className="fold">
-          <summary>Куда</summary>
-          <div className="body">
-            <p className="hint">{item.suggestion}</p>
-          </div>
-        </details>
-      )}
-      <div className="dock">
-        {!pick ? (
-          <button type="button" className="btn-primary" onClick={() => setPick(true)}>
-            Добавить
-          </button>
-        ) : (
-          <div className="pair">
-            {diary.program!.workouts.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                className="btn-ghost"
-                onClick={() => {
-                  diary.addLibraryItem(w.id, item.id);
-                  nav.go({ name: "workout", workoutId: w.id });
-                }}
-              >
-                {w.name.replace("Тренировка ", "")}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function TechniqueBlock({ technique }: { technique: Technique }) {
+export function TechniqueBlock({ technique }: { technique: Technique }) {
   return (
     <div className="tech">
       <h2>Старт</h2>

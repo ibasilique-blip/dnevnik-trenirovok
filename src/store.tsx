@@ -6,7 +6,6 @@ import {
   blankSlot,
   createSession,
   finishSessionWithHistory,
-  libraryToSlot,
   moveSlot,
   nextGroupNumber,
   recomputeEditedSession,
@@ -28,7 +27,6 @@ interface Diary {
   saveEdited: (session: Session) => void;
   patchProgram: (recipe: (program: Program) => Program) => void;
   patchSlot: (workoutId: string, slotId: string, patch: Partial<ExerciseSlot>, touchPlan?: boolean) => void;
-  addLibraryItem: (workoutId: string, libraryId: string) => void;
   addBlank: (workoutId: string) => string | null;
   removeSlot: (workoutId: string, slotId: string) => void;
   reorder: (workoutId: string, index: number, dir: -1 | 1) => void;
@@ -126,19 +124,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   ),
                 },
           ),
-        });
-      },
-      addLibraryItem(workoutId, libraryId) {
-        if (!program) return;
-        const item = program.library.find((entry) => entry.id === libraryId);
-        if (!item) return;
-        setProgram({
-          ...program,
-          workouts: program.workouts.map((w) => {
-            if (w.id !== workoutId) return w;
-            const added = libraryToSlot(item, crypto.randomUUID(), nextGroupNumber(w.slots));
-            return { ...w, slots: [...w.slots, added] };
-          }),
         });
       },
       addBlank(workoutId) {

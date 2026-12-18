@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { ExerciseLog, Session } from "../types";
-import { bestEpley, findSlot, formatNum, sessionVolume, sideTotals, topSetWeight } from "../logic";
+import { bestEpley, findSlot, formatNum, formatRepRange, manualEntry, sessionVolume, sideTotals, topSetWeight } from "../logic";
 import { LineChart, TopBar } from "../parts";
 
 type Mode = "weight" | "e1rm" | "volume" | "reps" | "sides";
@@ -27,12 +27,14 @@ export function ProgressScreen() {
           {workout.slots.map((slot) => {
             const last = lastLog(diary.sessions, slot.id);
             const top = last ? topSetWeight(last) : null;
+            const seconds = last?.loadMode === "time" ? last.sets.reduce((n, s) =>
+              n + (last.unilateral ? (s.left.reps ?? 0) + (s.right.reps ?? 0) : s.reps ?? 0), 0) : null;
             return (
               <button key={slot.id} type="button" className="row-btn" onClick={() => nav.push({ name: "chart", slotId: slot.id })}>
                 <span>
                   <strong>{slot.name}</strong>
                 </span>
-                <span className="num">{top != null ? formatNum(top) : "—"}</span>
+                <span className="num">{seconds != null ? seconds + " с" : top != null ? formatNum(top) : "—"}</span>
               </button>
             );
           })}
@@ -83,7 +85,7 @@ export function ChartScreen({ slotId }: { slotId: string }) {
       : [
           {
             id: mode,
-            name: mode === "weight" ? (mode0 === "assisted" ? "Помощь, кг" : "Вес, кг") : mode === "e1rm" ? "1ПМ" : mode === "volume" ? "Объём" : "Повторы",
+            name: mode === "weight" ? (mode0 === "assisted" ? "Помощь, кг" : "Вес, кг") : mode === "e1rm" ? "1ПМ" : mode === "volume" ? (mode0 === "time" ? "Всего, с" : "Объём") : mode0 === "time" ? "Секунды" : "Повторы",
             color: "#ff5a1f",
             points: points((log) => {
               if (mode === "weight") return topSetWeight(log);
@@ -110,7 +112,9 @@ export function ChartScreen({ slotId }: { slotId: string }) {
       {namesDiffer && <p className="meta">Было другое имя.</p>}
       {found && (
         <p className="target">
-          {formatNum(found.slot.weight)} кг · шаг {formatNum(found.slot.increment)}
+          {mode0 === "time" || (mode0 === "bodyweight" && found.slot.weight == null)
+            ? found.slot.sets + " × " + formatRepRange(found.slot)
+            : formatNum(found.slot.weight) + " кг · шаг " + formatNum(found.slot.increment)}
         </p>
       )}
       <div className="seg" role="tablist">
@@ -119,13 +123,13 @@ export function ChartScreen({ slotId }: { slotId: string }) {
             {mode0 === "assisted" ? "Помощь" : "Вес"}
           </button>
         )}
-        {mode0 !== "assisted" && mode0 !== "time" && (
+        {!manualEntry(found?.slot.contentKey ?? logs[0]?.log.contentKey) && mode0 !== "assisted" && mode0 !== "time" && (
           <button type="button" className={mode === "e1rm" ? "on" : ""} onClick={() => setMode("e1rm")}>
             1ПМ
           </button>
         )}
         <button type="button" className={mode === "volume" ? "on" : ""} onClick={() => setMode("volume")}>
-          Объём
+          {mode0 === "time" ? "Всего, с" : "Объём"}
         </button>
         <button type="button" className={mode === "reps" ? "on" : ""} onClick={() => setMode("reps")}>
           {mode0 === "time" ? "Секунды" : "Повторы"}

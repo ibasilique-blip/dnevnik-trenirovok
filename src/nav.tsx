@@ -4,7 +4,7 @@ export type Route =
   | { name: "home"; toast?: boolean }
   | { name: "workout"; workoutId: string }
   | { name: "detail"; workoutId: string; slotId: string }
-  | { name: "libraryDetail"; libraryId: string }
+  | { name: "libraryDetail"; libraryId: string; workoutId?: string }
   | { name: "edit"; workoutId: string }
   | { name: "slot"; workoutId: string; slotId: string }
   | { name: "session" }
@@ -12,7 +12,7 @@ export type Route =
   | { name: "sessionDetail"; sessionId: string }
   | { name: "progress" }
   | { name: "chart"; slotId: string }
-  | { name: "library" }
+  | { name: "library"; workoutId?: string }
   | { name: "settings" };
 
 interface NavApi {

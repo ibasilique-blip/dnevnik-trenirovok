@@ -62,3 +62,7 @@ export const IconClose = (p: Props) => (
     <path d="M17 7 L7 17" />
   </Svg>
 );
+
+export function IconCatalog(props: Props) {
+  return <Svg {...props}><path d="M4 4v16M9 4v16M14 5l5 14M3 20h7M17 20l4-1" /></Svg>;
+}

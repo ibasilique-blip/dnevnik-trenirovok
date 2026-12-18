@@ -9,7 +9,7 @@ const SKIN = "#3c3c44";
 const HAIR = "#242428";
 const GAP = "#16161a";
 
-const STRUCTURAL = new Set(["head", "neck", "hands", "feet", "knees", "ankles", "tibialis"]);
+const STRUCTURAL = new Set(["head", "neck", "hands", "feet", "knees", "ankles"]);
 
 /** Which of our muscle names light each drawn region. Front and back deltoids, forearms, and traps are separate shapes. */
 const OWNERS: Record<string, MuscleId[]> = {
@@ -32,7 +32,8 @@ const OWNERS: Record<string, MuscleId[]> = {
   "trapezius:back": ["traps", "rhomboids"],
   "upper-back:back": ["lats"],
   "lower-back:back": ["erectors"],
-  "gluteal:back": ["glutes"],
+  "gluteal:back": ["glutes", "abductors"],
+  "tibialis:front": ["tibialis"],
   "hamstring:back": ["hamstrings"],
 };
 

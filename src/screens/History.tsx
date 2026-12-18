@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { LoggedSet, Session } from "../types";
-import { formatLogSummary } from "../logic";
+import { manualEntry, formatLogSummary } from "../logic";
 import { DecimalInput, RirPicker, TopBar, formatWhen } from "../parts";
 
 export function HistoryScreen() {
@@ -67,7 +67,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
             log.sets.map((set, index) => (
               <div key={index} style={{ marginTop: 10 }}>
                 <p className="hint">Подход {index + 1}</p>
-                <DecimalInput label="Вес" value={set.weight} onValue={(n) => patchSet(log.slotId, index, (item) => ({ ...item, weight: n }))} />
+                {log.loadMode !== "time" && <DecimalInput label="Вес" value={set.weight} onValue={(n) => patchSet(log.slotId, index, (item) => ({ ...item, weight: n }))} />}
                 {log.unilateral ? (
                   <div className="pair" style={{ marginTop: 8 }}>
                     <DecimalInput label="Левая" value={set.left.reps} onValue={(n) => patchSet(log.slotId, index, (item) => ({ ...item, left: { ...item.left, reps: n } }))} />
@@ -75,10 +75,10 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
                   </div>
                 ) : (
                   <div style={{ marginTop: 8 }}>
-                    <DecimalInput label="Повторы" value={set.reps} onValue={(n) => patchSet(log.slotId, index, (item) => ({ ...item, reps: n }))} />
+                    <DecimalInput label={log.loadMode === "time" ? "Секунды" : "Повторы"} value={set.reps} onValue={(n) => patchSet(log.slotId, index, (item) => ({ ...item, reps: n }))} />
                   </div>
                 )}
-                {!log.unilateral && <RirPicker value={set.rir} onChange={(n) => patchSet(log.slotId, index, (item) => ({ ...item, rir: n }))} />}
+                {!manualEntry(log.contentKey) && !log.unilateral && <RirPicker value={set.rir} onChange={(n) => patchSet(log.slotId, index, (item) => ({ ...item, rir: n }))} />}
               </div>
             ))}
         </article>

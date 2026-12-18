@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { ExerciseLog, LoggedSet, Session } from "../types";
-import { completeLog, decisionForSessionLog, findSlot, formatLogSummary, formatNum, formatRepRange, performanceSets, slotLabel } from "../logic";
+import { manualEntry, completeLog, decisionForSessionLog, findSlot, formatLogSummary, formatNum, formatRepRange, performanceSets, slotLabel } from "../logic";
 import { beep, holdScreen, releaseScreen, unlockAudio, vibrate } from "../feedback";
 import { DecimalInput, RirPicker, Tag, TopBar } from "../parts";
 
@@ -79,7 +79,7 @@ export function SessionScreen() {
     .filter((s) => s.status === "done")
     .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
     .map((s) => s.exercises.find((e) => e.slotId === log.slotId))
-    .find((e) => e && performanceSets(e).length);
+    .find((e) => e && (manualEntry(e.contentKey) ? formatLogSummary(e) : performanceSets(e).length));
 
   function patchSet(recipe: (current: LoggedSet) => LoggedSet) {
     diary.patchActive((s) => ({
@@ -99,10 +99,10 @@ export function SessionScreen() {
     }
     if (log!.unilateral) {
       if (set.left.reps == null || set.right.reps == null) return "Нужны обе стороны.";
-      if (set.left.rir == null || set.right.rir == null) return "Нужен запас обеих сторон.";
+      if (!manualEntry(log!.contentKey) && (set.left.rir == null || set.right.rir == null)) return "Нужен запас обеих сторон.";
     } else {
       if (set.reps == null) return log!.loadMode === "time" ? "Укажите секунды." : "Укажите повторы.";
-      if (set.rir == null) return "Нужен запас.";
+      if (!manualEntry(log!.contentKey) && set.rir == null) return "Нужен запас.";
     }
     return "";
   }
@@ -233,6 +233,7 @@ export function SessionScreen() {
                 title="Левая"
                 reps={set.left.reps}
                 rir={set.left.rir}
+                manual={manualEntry(log.contentKey)}
                 time={log.loadMode === "time"}
                 onReps={(n) => patchSet((item) => ({ ...item, left: { ...item.left, reps: n } }))}
                 onRir={(n) => patchSet((item) => ({ ...item, left: { ...item.left, rir: n } }))}
@@ -241,6 +242,7 @@ export function SessionScreen() {
                 title="Правая"
                 reps={set.right.reps}
                 rir={set.right.rir}
+                manual={manualEntry(log.contentKey)}
                 time={log.loadMode === "time"}
                 onReps={(n) => patchSet((item) => ({ ...item, right: { ...item.right, reps: n } }))}
                 onRir={(n) => patchSet((item) => ({ ...item, right: { ...item.right, rir: n } }))}
@@ -263,8 +265,10 @@ export function SessionScreen() {
                   +
                 </button>
               </div>
-              <label className="lbl">Запас</label>
-              <RirPicker value={set.rir} onChange={(n) => patchSet((item) => ({ ...item, rir: n }))} />
+              {!manualEntry(log.contentKey) && <>
+                <label className="lbl">Запас</label>
+                <RirPicker value={set.rir} onChange={(n) => patchSet((item) => ({ ...item, rir: n }))} />
+              </>}
             </>
           )}
 
@@ -311,6 +315,7 @@ function SideFields({
   reps,
   rir,
   time,
+  manual,
   onReps,
   onRir,
 }: {
@@ -318,6 +323,7 @@ function SideFields({
   reps: number | null;
   rir: number | null;
   time: boolean;
+  manual: boolean;
   onReps: (n: number | null) => void;
   onRir: (n: number) => void;
 }) {
@@ -333,8 +339,10 @@ function SideFields({
           +
         </button>
       </div>
-      <label className="lbl">Запас</label>
-      <RirPicker label={`Запас, ${title}`} value={rir} onChange={onRir} />
+      {!manual && <>
+        <label className="lbl">Запас</label>
+        <RirPicker label={"Запас, " + title} value={rir} onChange={onRir} />
+      </>}
     </fieldset>
   );
 }
@@ -409,6 +417,12 @@ function ReviewRow({
   onWeight: (n: number | null) => void;
   onTechnique: (stable: boolean) => void;
 }) {
+  if (manualEntry(log.contentKey)) return (
+    <article className="card"><h2>{log.name}</h2>
+      <p className="hint">{formatLogSummary(log) || "Нет записей"}</p>
+      <p className="hint">{decision.reason}</p>
+    </article>
+  );
   const worked = performanceSets(log).length > 0;
   return (
     <article className="card">
