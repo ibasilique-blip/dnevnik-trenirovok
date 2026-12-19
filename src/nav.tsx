@@ -11,6 +11,7 @@ export type Route =
   | { name: "history" }
   | { name: "sessionDetail"; sessionId: string }
   | { name: "progress" }
+  | { name: "load"; date?: string }
   | { name: "chart"; slotId: string }
   | { name: "library"; workoutId?: string }
   | { name: "settings" };

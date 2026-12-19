@@ -3,6 +3,7 @@ import { useRestAlert } from "./rest";
 import { useDiary } from "./store";
 import { NavProvider, type Route } from "./nav";
 import { IconLift, IconPlot, IconTune, IconBook, Mark, IconHistory } from "./icons";
+import { LoadScreen } from "./screens/Load";
 import { HomeScreen } from "./screens/Home";
 import { WorkoutScreen } from "./screens/Workout";
 import { DetailScreen } from "./screens/Detail";
@@ -49,7 +50,7 @@ export function App() {
     ["library", "Каталог", IconBook],
     ["settings", "Настройки", IconTune],
   ] as const;
-  const docked = route.name === "workout" || route.name === "libraryDetail" || route.name === "session";
+  const docked = route.name === "load" || route.name === "workout" || route.name === "libraryDetail" || route.name === "session";
   const thumb = route.name === "home" || route.name === "settings";
   const mainClass = tabbed ? (thumb ? "main tabbed has-dock" : "main tabbed") : docked ? "main docked" : "main plain";
   return (
@@ -66,6 +67,7 @@ export function App() {
         </header>}
         <main className={mainClass} tabIndex={-1}>
           {route.name === "home" && <HomeScreen />}
+          {route.name === "load" && <LoadScreen />}
           {route.name === "workout" && <WorkoutScreen workoutId={route.workoutId} />}
           {route.name === "detail" && <DetailScreen workoutId={route.workoutId} slotId={route.slotId}/>}
           {route.name === "edit" && <EditorScreen workoutId={route.workoutId} />}

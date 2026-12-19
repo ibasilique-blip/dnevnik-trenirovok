@@ -1,3 +1,4 @@
+import { GymEffort, SportsHistory } from "./Load";
 import { sideName } from "../orientation";
 import { useRef, useState } from "react";
 import { useDiary } from "../store";
@@ -27,8 +28,9 @@ export function HistoryScreen() {
   return (
     <div className="records">
       <TopBar title="История" onBack={nav.pop} />
+      <SportsHistory/>
       {!done.length && <>
-        <h2 className="session-name">Пока нет записей</h2>
+        <h2 className="session-name">Пока нет тренировок в зале</h2>
         <p className="hint">Здесь можно будет посмотреть подходы, заметки и рекомендации после каждой тренировки.</p>
         <button type="button" className="btn-ghost" onClick={() => nav.go({ name: "home" })}>
           {active ? "К текущей тренировке" : "К плану тренировки"}
@@ -169,6 +171,7 @@ export function SessionDetailScreen({ sessionId }: { sessionId: string }) {
         {formatWhen(session.finishedAt ?? session.startedAt)} · {duration(session)} мин
         {session.deloadApplied && " · разгрузка"}
       </p>
+      {!draft && <GymEffort session={session}/>}
       {session.note && <p className="records-note">{session.note}</p>}
       {draft && <p className="hint">Подходы можно исправить внутри упражнения. План не изменится.</p>}
       {session.exercises.map(log => (

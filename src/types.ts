@@ -181,11 +181,42 @@ export interface Session {
   exercises: ExerciseLog[];
 }
 
+export type SportKind = "squash" | "step" | "flexibility";
+
+export interface SquashEvent {
+  format: "tournament" | "club";
+  /** One slot per completed match. null keeps an unknown duration distinct from an exact 20. */
+  durations: (number | null)[];
+}
+
+export interface SportActivity {
+  id: string;
+  kind: SportKind;
+  /** Local calendar day (YYYY-MM-DD), independent of the device's time zone. */
+  date: string;
+  minutes: number;
+  rpe: number;
+  note?: string;
+  /** Squash only. When present, minutes is the resolved sum of playing time. */
+  event?: SquashEvent;
+}
+
+export interface GymRating {
+  kind: "gym";
+  /** Reference to a completed Session. The date stays in the session. */
+  id: string;
+  minutes: number;
+  rpe: number;
+}
+
+export type LoadEntry = SportActivity | GymRating;
+
 export interface BackupFile {
   version: 1;
   exportedAt: string;
   program: Program;
   sessions: Session[];
+  loadEntries?: LoadEntry[];
 }
 
 export const MUSCLE_LABELS: Record<MuscleId, string> = {

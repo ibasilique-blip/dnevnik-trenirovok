@@ -5,6 +5,7 @@ import { createSession, deloadDue, estimateMinutes, formatRepRange, groupSlots, 
 import { atStep, briefName, exercises, kg, recorded, setProblem, sets, timerText } from "../orientation";
 import { IconCheck, IconChevron, IconClose, IconEdit, IconPlay, IconTime } from "../icons";
 import type { Session, Workout } from "../types";
+import { LoadShortcut } from "./Load";
 import { Plates } from "./Plates";
 
 function RestLabel({until}:{until:number}) {
@@ -96,6 +97,7 @@ export function HomeScreen() {
         </div>}
       {!active && workout.id!==next.id && <button type="button" className="minor" onClick={()=>nav.go({name:"home"})}>По плану — {next.name.toLowerCase()}</button>}
       {!active && <Deload/>}
+      <LoadShortcut/>
       <div className="dock over-tabs launch-button">
         <button type="button" className="btn-primary" disabled={!active && !session.queue.length} onClick={start}>
           {active?.reviewing ? <IconCheck/> : <IconPlay/>}

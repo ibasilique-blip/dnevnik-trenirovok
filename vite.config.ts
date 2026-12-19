@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: "Дневник тренировок",
         short_name: "Дневник",
-        description: "Личный дневник тренировок: программа, подходы, прогрессия",
+        description: "Личный дневник тренировок с программой, прогрессией и нагрузкой за неделю",
         lang: "ru",
         dir: "ltr",
         display: "standalone",
@@ -24,11 +24,13 @@ export default defineConfig({
         start_url: "/dnevnik-trenirovok/",
         scope: "/dnevnik-trenirovok/",
         icons: [
-          { src: "icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+          { src: "icon-192.png?icon-rev=2", sizes: "192x192", type: "image/png" },
+          { src: "icon-512.png?icon-rev=2", sizes: "512x512", type: "image/png", purpose: "any maskable" },
         ],
       },
       workbox: {
+        // Resolve versioned icon URLs to the precached files when offline.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^icon-rev$/],
         globPatterns: ["**/*.{js,css,html,svg,ttf,png,ico,webmanifest}"],
         globIgnores: ["**/node_modules/**/*", "sw.js", "workbox-*.js", "**/media/**"],
         navigateFallback: `${base}index.html`,

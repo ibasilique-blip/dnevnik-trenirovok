@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { BackupFile, ExerciseSlot, Program, Session } from "./types";
-import { loadOrCreate, saveAll } from "./db";
+import type { BackupFile, ExerciseSlot, LoadEntry, Program, Session } from "./types";
+import { loadOrCreate, saveAll, usingIsolatedFallback } from "./db";
+import { removeLoadEntry, restoredLoad, saveLoadEntry } from "./load-data";
 import { buildDemoSessions } from "./demo";
 import {
   blankSlot,
@@ -18,6 +19,9 @@ interface Diary {
   ready: boolean;
   program: Program | null;
   sessions: Session[];
+  loadEntries: LoadEntry[];
+  saveLoad: (entry: LoadEntry) => void;
+  deleteLoad: (kind: LoadEntry["kind"], id: string) => void;
   active: Session | null;
   startWorkout: (workoutId: string) => void;
   discardActive: () => void;
@@ -40,7 +44,9 @@ const Ctx = createContext<Diary | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [program, setProgram] = useState<Program | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [loadEntries, setLoadEntries] = useState<LoadEntry[]>([]);
   const [ready, setReady] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -48,6 +54,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (cancel) return;
       setProgram(data.program);
       setSessions(data.sessions);
+      setLoadEntries(data.loadEntries);
       setReady(true);
     });
     return () => {
@@ -57,8 +64,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready || !program) return;
-    void saveAll({ program, sessions });
-  }, [program, sessions, ready]);
+    let current = true;
+    void saveAll({ program, sessions, loadEntries }).then(
+      () => { if (current) setSaveFailed(false); },
+      () => { if (current) setSaveFailed(true); },
+    );
+    return () => { current = false; };
+  }, [program, sessions, loadEntries, ready]);
 
   const api = useMemo<Diary>(() => {
     const active = sessions.find((s) => s.status === "active") ?? null;
@@ -67,6 +79,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       program,
       sessions,
       active,
+      loadEntries,
+      saveLoad(entry) {
+        setLoadEntries(list => saveLoadEntry(list, entry, sessions));
+      },
+      deleteLoad(kind, id) {
+        setLoadEntries(list => removeLoadEntry(list, kind, id));
+      },
       startWorkout(workoutId) {
         if (!program || active) return;
         const session = createSession(program, workoutId, crypto.randomUUID());
@@ -92,6 +111,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const removedSlots = new Set(sessions.find((s) => s.id === id)?.exercises.map((e) => e.slotId) ?? []);
         const next = sessions.filter((s) => s.id !== id);
         setSessions(next);
+        setLoadEntries(list => removeLoadEntry(list, "gym", id));
         setProgram({
           ...program,
           workouts: program.workouts.map((w) => ({
@@ -156,6 +176,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       importBackup(data) {
         setProgram(data.program);
         setSessions(data.sessions);
+        setLoadEntries(list => restoredLoad(data, list));
       },
       resetPlan() {
         if (!program) return;
@@ -165,16 +186,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!program) return;
         const demo = buildDemoSessions(program);
         setSessions((list) => [...list.filter((s) => s.status === "active" || !s.id.startsWith("demo-")), ...demo]);
+        setLoadEntries(list => list.filter(item => item.kind !== "gym" || !item.id.startsWith("demo-")));
       },
     };
-  }, [program, sessions, ready]);
+  }, [program, sessions, loadEntries, ready]);
 
   useEffect(() => {
     if (!import.meta.env.DEV) return;
     window.__diary = { loadDemo: api.loadDemo };
   }, [api]);
 
-  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={api}>
+    {ready && !saveFailed && usingIsolatedFallback() && <p className="storage-notice" role="status">
+      Основное хранилище недоступно. Записи сохраняются отдельно. Перед закрытием скачайте копию в настройках.
+    </p>}
+    {saveFailed && <p role="alert" className="storage-notice danger">
+      Не удалось сохранить изменения на устройстве. До закрытия дневника скачайте копию в настройках.
+    </p>}
+    {children}
+  </Ctx.Provider>;
 }
 
 export function useDiary(): Diary {

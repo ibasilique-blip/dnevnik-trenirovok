@@ -2,11 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import { parseBackup, toBackup } from "../logic";
+import { restoredLoad } from "../load-data";
 import { IconChevron } from "../icons";
-import type { BackupFile } from "../types";
+import type { BackupFile, LoadEntry } from "../types";
 import "./extras.css";
 
 type Change = { type: "restore"; backup: BackupFile; filename: string } | { type: "reset" };
+
+function loadWarning(backup: BackupFile, current: LoadEntry[]) {
+  if (backup.loadEntries !== undefined) {
+    return `Заменим записи нагрузки. На устройстве — ${current.length}, в копии — ${backup.loadEntries.length}.`;
+  }
+  const removed = current.length - restoredLoad(backup, current).length;
+  return "В копии нет раздела нагрузки. " + (removed
+    ? `Занятия вне зала сохранятся. Удалим оценки отсутствующих в копии тренировок · ${removed}.`
+    : "Все текущие занятия вне зала и оценки сохранятся.");
+}
 
 export function SettingsScreen() {
   const diary = useDiary();
@@ -27,7 +38,7 @@ export function SettingsScreen() {
   }, [change]);
 
   function exportFile() {
-    const blob = new Blob([JSON.stringify(toBackup(program, diary.sessions), null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(toBackup(program, diary.sessions, diary.loadEntries), null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -137,7 +148,9 @@ export function SettingsScreen() {
           {change.type === "restore" && <p className="hint">{change.filename}<br />
             Завершено тренировок в копии · {change.backup.sessions.filter(s => s.status === "done").length}</p>}
           <p id="pref-warning">{change.type === "restore"
-            ? "Файл заменит программу, настройки и всю историю на этом устройстве." + (diary.active ? " Текущая тренировка тоже будет заменена." : "")
+            ? <>Файл заменит программу, настройки и историю тренировок в зале.
+              {diary.active && " Текущая тренировка тоже будет заменена."}<br />
+              {loadWarning(change.backup, diary.loadEntries)}</>
             : "Веса и упражнения вернутся к исходным. Добавленные упражнения исчезнут из плана. История и заметки к исходным упражнениям сохранятся."}</p>
           <div className="row">
             <button type="button" className="btn-ghost" onClick={() => setChange(null)}>Отмена</button>

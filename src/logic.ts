@@ -4,6 +4,7 @@ import type {
   ExerciseLog,
   ExerciseSlot,
   LibraryExercise,
+  LoadEntry,
   LoadMode,
   LoggedSet,
   Program,
@@ -11,6 +12,7 @@ import type {
   Session,
   Workout,
 } from "./types";
+import { validLoadEntries } from "./load-data";
 
 export interface PerfSet {
   reps: number;
@@ -728,19 +730,26 @@ export function parseBackup(raw: unknown): { ok: true; data: BackupFile } | { ok
       return { ok: false, error: "Программа в файле повреждена." };
     }
   }
+  const sessionIds = new Set<string>();
   for (const session of o.sessions) {
-    if (!session || typeof session.id !== "string" || (session.status !== "active" && session.status !== "done")) {
+    if (!session || typeof session.id !== "string" || !session.id.trim() || sessionIds.has(session.id) ||
+        (session.status !== "active" && session.status !== "done")) {
       return { ok: false, error: "История в файле повреждена." };
     }
+    sessionIds.add(session.id);
+  }
+  if (o.loadEntries !== undefined && !validLoadEntries(o.loadEntries, o.sessions)) {
+    return { ok: false, error: "Проверьте записи нагрузки в копии. Есть ошибка в данных или повтор записи." };
   }
   return { ok: true, data: o as BackupFile };
 }
 
-export function toBackup(program: Program, sessions: Session[]): BackupFile {
+export function toBackup(program: Program, sessions: Session[], loadEntries?: LoadEntry[]): BackupFile {
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
     program,
     sessions,
+    ...(loadEntries === undefined ? {} : { loadEntries }),
   };
 }
