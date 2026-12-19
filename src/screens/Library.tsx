@@ -2,10 +2,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconChevron } from "../icons";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
-import { mediaFor, techniqueFor } from "../catalog";
-import { manualEntry, parseDecimal } from "../logic";
-import { MuscleFigure, MuscleLegend, TopBar, muscleTitle } from "../parts";
-import { MediaSlot, TechniqueBlock } from "./Detail";
+import { parseDecimal } from "../logic";
+import { TopBar } from "../parts";
+import { ExerciseCard } from "./Detail";
 import {
   addTrial, areas, buildIndex, canAdd, emptyFilters, entries, filterIndex, labelMuscles,
   references, validPrescription, type Entry, type Filters,
@@ -117,36 +116,13 @@ export default function LibraryScreen({ workoutId, detail }: { workoutId?: strin
 }
 
 function Preview({ item, workoutId }: { item: Entry; workoutId?: string }) {
-  const nav = useNav();
   const { program, active } = useDiary();
   const [adding, setAdding] = useState(false);
-  const technique = techniqueFor(item.contentKey);
-  const where = program!.workouts.filter(w => w.slots.some(s => s.contentKey === item.contentKey));
   const available = program!.workouts.filter(w => canAdd(program!, w.id, item, active?.workoutId));
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [adding]);
   if (adding) return <Add item={item} workoutId={workoutId} cancel={() => setAdding(false)} />;
-  const mode = { time: "Секунды", weight: "Вес и повторы", bodyweight: "Повторы", assisted: "Противовес" }[item.mode];
-  return <section>
-    <TopBar title="Каталог" onBack={nav.pop} />
-    <MediaSlot media={mediaFor(item.contentKey)} />
-    <p className="guide-meta">{item.kind} · {item.gear}</p>
-    <h1 className="session-name">{item.name}</h1>
-    <p className="meta">{mode}{item.sides && " · каждая сторона отдельно"}</p>
-    {!!where.length && <p className="guide-in">В плане · {where.map(w => w.name).join(", ")}</p>}
-    {item.cue && <p className="guide-cue">{item.cue}</p>}
-    {technique && <details className="fold"><summary>Техника</summary>
-      <div className="body"><TechniqueBlock technique={technique} /></div></details>}
-    {item.preset?.suggestion && <p className="hint">{item.preset.suggestion}</p>}
-    <div className="map-full">
-      <MuscleFigure map={item.map} title={muscleTitle(item.name, item.map)} />
-      <MuscleLegend map={item.map} />
-    </div>
-    {manualEntry(item.contentKey) && <p className="hint">Объём задаётся вручную, без оценки запаса повторов и автоматической прибавки.</p>}
-    <div className="dock">
-      {available.length ? <button type="button" className="btn-primary" onClick={() => setAdding(true)}>Добавить в тренировку</button>
-        : <button type="button" className="btn-ghost guide-more" onClick={nav.pop}>Вернуться в каталог</button>}
-    </div>
-  </section>;
+  return <ExerciseCard key={item.id} entry={item} workoutId={workoutId}
+    onAdd={available.length ? () => setAdding(true) : undefined} />;
 }
 
 function Add({ item, workoutId, cancel }: { item: Entry; workoutId?: string; cancel: () => void }) {

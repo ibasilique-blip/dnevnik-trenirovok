@@ -12,7 +12,7 @@ const GAP = "#16161a";
 const STRUCTURAL = new Set(["head", "neck", "hands", "feet", "knees", "ankles"]);
 
 /** Which of our muscle names light each drawn region. Front and back deltoids, forearms, and traps are separate shapes. */
-const OWNERS: Record<string, MuscleId[]> = {
+export const OWNERS: Record<string, MuscleId[]> = {
   "chest:front": ["chest"],
   "deltoids:front": ["front-delt", "side-delt"],
   "deltoids:back": ["rear-delt", "side-delt", "rotator-cuff"],

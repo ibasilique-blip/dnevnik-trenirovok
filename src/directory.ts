@@ -2,6 +2,7 @@ import { musclesFor, mediaFor } from "./catalog";
 import { libraryToSlot, nextGroupNumber } from "./logic";
 import { createSeedProgram } from "./seed";
 import { MUSCLE_LABELS, type LibraryExercise, type LoadMode, type MuscleId, type MuscleMap, type Program } from "./types";
+import { offersShow } from "./card-guide";
 import { rows } from "./exercise-data";
 
 export type Row = [
@@ -111,7 +112,7 @@ export function filterIndex(index: ReturnType<typeof buildIndex>, filters: Filte
   const terms = q.split(" ").filter(Boolean);
   const result = index.filter(({ item, groups, words }) =>
     (view !== "В плане" || planned.has(item.contentKey)) &&
-    (view !== "На пробу" || item.trial) && (view !== "С показом" || item.visual) &&
+    (view !== "На пробу" || item.trial) && (view !== "С показом" || (item.visual && offersShow(item.contentKey))) &&
     (!area || groups.includes(area)) && (!gear || gear === item.gear) && (!kind || kind === item.kind) &&
     terms.every(term => words.some(word => word.startsWith(term))));
   if (q) {

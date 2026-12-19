@@ -1,223 +1,183 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
-import { mediaFor, musclesFor, techniqueFor, type ExerciseMedia } from "../catalog";
-import { formatNum, formatRepRange, safeHttpUrl, youtubeSearchUrl } from "../logic";
-import { MuscleFigure, MuscleLegend, Tag, TopBar, muscleTitle } from "../parts";
-import type { ExerciseSlot, Technique } from "../types";
+import { mediaFor, musclesFor, techniqueFor } from "../catalog";
+import { guideFor } from "../card-guide";
+import { manualEntry, slotLabel } from "../logic";
+import { TopBar } from "../parts";
+import { IconBack, IconBook, IconCheck, IconChevron, IconMore, IconPlus } from "../icons";
+import type { Entry } from "../directory";
+import { CardPlayer, type CardPlayerHandle } from "./CardPlayer";
+import { CardAtlas } from "./CardAtlas";
+import { CardNotes, CardTechnique, Equipment, PlanSheet, Sheet } from "./CardSheets";
+import { dose, placements, readFavorites, targetFor, toggleFavorite, type Placement } from "./card-model";
+import "./exercise-card.css";
 
+// Keep the 862 reference entries in the existing lazy catalog chunk.
 const QuickCue = lazy(() => import("./Library").then(m => ({ default: m.QuickCue })));
-
-export function MediaSlot({ media }: { media: ExerciseMedia | null }) {
-  if (!media) return null;
-  const stills = !media.video && media.stills?.length === 2 ? media.stills : null;
-  if (!media.video && !stills && !media.equipment) return null;
-  return (
-    <div className="media-slot">
-      {media.video && <video src={media.video} poster={media.poster} muted autoPlay loop playsInline />}
-      {stills && (
-        <div className="stills">
-          <figure>
-            <img src={stills[0]} alt="Старт" />
-            <figcaption>Старт</figcaption>
-          </figure>
-          <span className="stills-arrow" aria-hidden="true" />
-          <figure>
-            <img src={stills[1]} alt="Финиш" />
-            <figcaption>Финиш</figcaption>
-          </figure>
-        </div>
-      )}
-      {media.equipment && (
-        <figure className="equip">
-          <img src={media.equipment} alt="" />
-          {media.equipmentName && <figcaption>{media.equipmentName}</figcaption>}
-        </figure>
-      )}
-    </div>
-  );
-}
-
-function targetOf(slot: Pick<ExerciseSlot, "loadMode" | "weight" | "repMin" | "repMax" | "repsAreMax" | "sets">): string {
-  const reps = formatRepRange(slot);
-  if (slot.loadMode === "assisted") return `${slot.sets} × ${reps} · помощь ${formatNum(slot.weight)}`;
-  if (slot.loadMode === "bodyweight" && slot.weight == null) return `${slot.sets} × ${reps}`;
-  if (slot.loadMode === "time" || slot.weight == null) return `${slot.sets} × ${reps}`;
-  return `${slot.sets} × ${reps} · ${formatNum(slot.weight)} кг`;
-}
+const CardSaved = lazy(() => import("./CardSaved"));
+const titles = {
+  options: "Ещё", plan: "Мой план", technique: "Разбор техники", atlas: "Карта мышц",
+  note: "Моя заметка", equipment: "Инвентарь", saved: "Избранное", program: "Упражнения",
+  draft: "Черновой показ", pending: "Показ на проверке", remove: "Убрать пробу?",
+};
+type Panel = keyof typeof titles;
+type CardProps = { placement: Placement; entry?: never; workoutId?: never; onAdd?: never }
+  | { entry: Entry; workoutId?: string; onAdd?: () => void; placement?: never };
 
 export function DetailScreen({ workoutId, slotId }: { workoutId: string; slotId: string }) {
-  const diary = useDiary();
+  const { program } = useDiary();
   const nav = useNav();
-  const program = diary.program!;
-  const workout = program.workouts.find((w) => w.id === workoutId);
-  const slot = workout?.slots.find((s) => s.id === slotId);
-  const [url, setUrl] = useState(slot?.videoUrl ?? "");
-  const [urlError, setUrlError] = useState("");
-  const [note, setNote] = useState(slot?.userNote ?? "");
-  if (!workout || !slot) return <p className="empty">Нет упражнения.</p>;
-  const map = musclesFor(slot);
-  const technique = techniqueFor(slot.contentKey);
-  const media = mediaFor(slot.contentKey);
-  const siblings = program.workouts.flatMap((w) =>
-    w.slots
-      .filter((s) => s.contentKey && s.contentKey === slot.contentKey && s.id !== slot.id)
-      .map((s) => ({ workout: w, slot: s })),
-  );
-
-  return (
-    <div>
-      <TopBar
-        title="Упражнение"
-        onBack={() => nav.pop()}
-        action={
-          <button type="button" className="text-btn" onClick={() => nav.push({ name: "slot", workoutId, slotId })}>
-            План
-          </button>
-        }
-      />
-      <MediaSlot media={media} />
-      <h1 className="session-name">{slot.name}</h1>
-      <p className="target">{targetOf(slot)}</p>
-      <Tag tag={slot.coachTag} />
-      <details className="fold">
-        <summary>Мышцы</summary>
-        <div className="body">
-          <div className="map-full">
-            <MuscleFigure map={map} title={muscleTitle(slot.name, map)} />
-            <MuscleLegend map={map} />
-          </div>
-        </div>
-      </details>
-      <details className="fold">
-        <summary>Техника</summary>
-        <div className="body">
-          {technique ? <TechniqueBlock technique={technique} /> : slot.contentKey?.startsWith("db:") ?
-            <Suspense fallback={<p>Загрузка…</p>}><QuickCue contentKey={slot.contentKey} /></Suspense> :
-            <p className="empty">Нет справочника.</p>}
-        </div>
-      </details>
-      {siblings.length > 0 && (
-        <details className="fold">
-          <summary>То же</summary>
-          <div className="body">
-            {siblings.map((s) => (
-              <button key={s.slot.id} type="button" className="row-btn" onClick={() => nav.push({ name: "detail", workoutId: s.workout.id, slotId: s.slot.id })}>
-                <span>
-                  <strong>{s.workout.name}</strong>
-                </span>
-              </button>
-            ))}
-          </div>
-        </details>
-      )}
-      {slot.needsVideo && (
-        <label className="check">
-          <input type="checkbox" checked={slot.videoDone} onChange={() => diary.patchSlot(workoutId, slotId, { videoDone: !slot.videoDone })} />
-          Видео снято
-        </label>
-      )}
-      <details className="fold">
-        <summary>Заметки</summary>
-        <div className="body">
-          <label className="lbl" htmlFor="own-note">
-            Заметка
-          </label>
-          <textarea
-            id="own-note"
-            className="area"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onBlur={() => diary.patchSlot(workoutId, slotId, { userNote: note })}
-          />
-          <label className="lbl" htmlFor="video-url">
-            Ссылка
-          </label>
-          <input
-            id="video-url"
-            className="field"
-            inputMode="url"
-            placeholder="https://"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              setUrlError("");
-            }}
-            onBlur={() => {
-              if (!url.trim()) {
-                diary.patchSlot(workoutId, slotId, { videoUrl: "" });
-                return;
-              }
-              const safe = safeHttpUrl(url);
-              if (!safe) {
-                setUrlError("Нужна ссылка http.");
-                return;
-              }
-              setUrl(safe);
-              diary.patchSlot(workoutId, slotId, { videoUrl: safe });
-            }}
-          />
-          {urlError && <p className="error">{urlError}</p>}
-          <div className="row">
-            <a className="text-btn" href={youtubeSearchUrl(slot.name)} target="_blank" rel="noopener noreferrer">
-              Найти
-            </a>
-            {slot.videoUrl && (
-              <a className="text-btn" href={slot.videoUrl} target="_blank" rel="noopener noreferrer">
-                Открыть
-              </a>
-            )}
-          </div>
-        </div>
-      </details>
-      {slot.trial && (
-        <div className="row">
-          <button type="button" className="btn-tiny" onClick={() => diary.patchSlot(workoutId, slotId, { trial: false })}>
-            Оставить
-          </button>
-          <button
-            type="button"
-            className="btn-tiny"
-            onClick={() => {
-              diary.removeSlot(workoutId, slotId);
-              nav.pop();
-            }}
-          >
-            Убрать
-          </button>
-        </div>
-      )}
-    </div>
-  );
+  const workout = program!.workouts.find(w => w.id === workoutId);
+  const slot = workout?.slots.find(s => s.id === slotId);
+  if (!workout || !slot) return <TopBar title="Упражнение не найдено" onBack={nav.pop} />;
+  return <ExerciseCard key={workoutId + ":" + slotId} placement={{ workout, slot }} />;
 }
 
-export function TechniqueBlock({ technique }: { technique: Technique }) {
-  return (
-    <div className="tech">
-      <h2>Старт</h2>
-      <p>{technique.setup}</p>
-      <h2>Движение</h2>
-      <ol>
-        {technique.steps.map((step) => (
-          <li key={step}>{step}</li>
-        ))}
-      </ol>
-      <h2>Дыхание</h2>
-      <p>{technique.breathing}</p>
-      <h2>Ошибки</h2>
-      <ul>
-        {technique.mistakes.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-      <h2>Подсказки</h2>
-      <ul>
-        {technique.cues.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-      <h2>Вариант</h2>
-      <p>{technique.variant}</p>
+export function ExerciseCard({ entry, placement, workoutId, onAdd }: CardProps) {
+  const diary = useDiary();
+  const { active } = diary;
+  const program = diary.program!;
+  const nav = useNav();
+  const assigned = entry ? placements(program, entry.contentKey) : [];
+  const current = placement ?? assigned.find(p => p.workout.id === workoutId)
+    ?? assigned.find(p => p.workout.id === active?.workoutId) ?? assigned[0];
+  const slot = current?.slot;
+  const workout = current?.workout;
+  const target = useMemo(() => slot && workout
+    ? dose(targetFor(program, active, { workout, slot })) : null, [slot, workout, program, active]);
+  const key = entry?.contentKey ?? slot?.contentKey ?? null;
+  const name = entry?.name ?? slot!.name;
+  const guide = guideFor(key);
+  const technique = techniqueFor(key);
+  const media = mediaFor(key);
+  const map = slot ? musclesFor(slot) : entry!.map;
+  const labels = guide?.labels ?? ["Старт", "Движение", "Возврат"];
+  const player = useRef<CardPlayerHandle>(null);
+  const [phase, setPhase] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [saved, setSaved] = useState(readFavorites);
+  const [storageError, setStorageError] = useState(false);
+  const hasShow = !!(media?.video && guide?.timing || media?.stills && guide?.stills);
+  const visual = hasShow && !failed;
+  const pending = !hasShow && !!(media?.video || media?.stills);
+  const busy = workout && active?.workoutId === workout.id;
+  const trial = slot?.trial && !busy && !entry;
+  const favorite = key && saved.includes(key);
+  const open = (p: Panel) => { player.current?.pause(); setPanel(p); };
+  const close = () => setPanel(null);
+  const jump = (slotId: string) => {
+    close();
+    if (workout && slotId !== slot?.id) nav.push({ name: "detail", workoutId: workout.id, slotId });
+  };
+  const move = (n: number) => {
+    if (!slot || !workout) return;
+    const list = workout.slots;
+    jump(list[(list.indexOf(slot) + n + list.length) % list.length].id);
+  };
+  const toggle = () => {
+    if (!key) return;
+    try { setSaved(toggleFavorite(key)); setStorageError(false); }
+    catch { setStorageError(true); }
+  };
+  const savedLabel = favorite ? "Убрать из избранного" : "В избранное";
+  const isDb = key?.startsWith("db:");
+  const equipment = media?.equipment && <button type="button" onClick={() => open("equipment")}>Инвентарь</button>;
+
+  return <article className="ec-card" aria-labelledby="ec-name">
+    <header className="ec-nav">
+      <button type="button" className="ec-back" aria-label="Назад" onClick={nav.pop}><IconBack /></button>
+      {workout ? <button type="button" className="ec-context" aria-haspopup="dialog" onClick={() => open("program")}>
+        <span>{workout.name}</span><IconChevron width={16} height={16} />
+      </button> : <button type="button" className="ec-context" onClick={nav.pop}>Каталог</button>}
+      {!entry && <button type="button" onClick={() => nav.push({ name: "library", workoutId: workout?.id })}>Каталог</button>}
+      <button type="button" className="ec-more" aria-label="Ещё" aria-haspopup="dialog" onClick={() => open("options")}><IconMore /></button>
+    </header>
+    <div className={"ec-layout" + (visual ? "" : " ec-reading")}>
+      <div className="ec-heading">
+        <h1 id="ec-name">{name}</h1>
+        {target ? <p>{target.label}{target.load && <span> · {target.load}</span>}</p>
+          : entry && <p>{[entry.kind, entry.gear, entry.sides && "На каждую сторону"].filter(Boolean).join(" · ")}</p>}
+      </div>
+      {visual && media && <div className="ec-media">
+        <CardPlayer ref={player} name={name} media={media} timing={guide?.timing} phase={phase} labels={labels}
+          onPhase={setPhase} onInfo={() => open("draft")} onFailure={() => setFailed(true)} />
+      </div>}
+      <section className="ec-work" aria-label="Техника">
+        {guide ? <div className="ec-steps" role="group" aria-label="Этапы упражнения">
+          {guide.steps.map((text, i) => {
+            const line = <><span>{labels[i]}</span><span>{text}</span></>;
+            return visual ? <button type="button" className="ec-step" key={i} aria-pressed={phase === i}
+              onClick={() => { setPhase(i); player.current?.seek(i); }}>{line}</button>
+              : <div className="ec-step" key={i}>{line}</div>;
+          })}
+        </div> : <div className="ec-cue">
+          {entry?.cue || (isDb && key ? <Suspense fallback={<p>Загрузка…</p>}><QuickCue contentKey={key} /></Suspense>
+            : technique?.setup || slot?.userNote || slot?.note || "Для этого упражнения можно добавить свою заметку и видео.")}
+        </div>}
+        {failed && <p className="ec-muted" role="status">Показ недоступен. Инструкция сохранена.</p>}
+        {(technique || visual || media?.equipment || failed) && <div className="ec-links">
+          {technique && <button type="button" onClick={() => open("technique")}><IconBook width={18} height={18} />Разбор техники</button>}
+          {visual && <button type="button" onClick={() => open("atlas")}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8.8 3.2 6.2 5 3.5 6.3 2 11l3.8 1.6L7 10l.8 4.5L7 20c3 .9 7 .9 10 0l-.8-5.5L17 10l1.2 2.6L22 11l-1.5-4.7L17.8 5l-2.6-1.8a3.2 3.2 0 0 1-6.4 0ZM7 10l5 1 5-1m-5 1v4" />
+            </svg>Мышцы</button>}
+          {!hasShow && (pending ? <button type="button" onClick={() => open("pending")}>Показ на проверке</button> : equipment)}
+          {failed && <button type="button" onClick={() => { setPhase(0); setFailed(false); }}>Повторить загрузку</button>}
+        </div>}
+        {manualEntry(key) && <p className="ec-muted">Объём задаётся вручную, без оценки запаса и автоматической прибавки.</p>}
+        {onAdd && <button className="btn-primary ec-add" type="button" onClick={onAdd}>
+          <IconPlus width={19} height={19} />{slot ? "В другую тренировку" : "Добавить на пробу"}
+        </button>}
+        {trial && <div className="ec-links">
+          <button type="button" onClick={() => diary.patchSlot(workout!.id, slot.id, { trial: false })}>Оставить в плане</button>
+          <button type="button" onClick={() => open("remove")}>Убрать пробу</button>
+        </div>}
+      </section>
+      {!visual && <div className="ec-media">
+        <CardAtlas map={map} name={name} onExpand={() => open("atlas")} />
+      </div>}
     </div>
-  );
+    {panel && <Sheet title={panel === "program" && workout ? workout.name : titles[panel]} close={close}>
+      {panel === "options" && <>
+        <div className="ec-menu">
+          {slot && <button type="button" onClick={() => open("plan")}>Мой план<IconChevron /></button>}
+          {slot && <button type="button" onClick={() => open("note")}>
+            {slot.userNote || slot.videoUrl ? "Моя заметка" : "Добавить заметку"}<IconChevron />
+          </button>}
+          {key && <button type="button" onClick={toggle} aria-pressed={!!favorite}>
+            {savedLabel}{favorite && <IconCheck />}</button>}
+          {storageError && <p role="alert">Не удалось сохранить закладку на устройстве.</p>}
+          {!!saved.length && <button type="button" onClick={() => open("saved")}>Избранное<IconChevron /></button>}
+          {(hasShow || pending) && equipment}
+          {trial && <button type="button" onClick={() => open("remove")}>Убрать пробу</button>}
+        </div>
+        {workout && workout.slots.length > 1 && <div className="ec-pager">
+          <button type="button" onClick={() => move(-1)}><IconBack width={16} />Предыдущее</button>
+          <button type="button" onClick={() => move(1)}>Следующее<IconChevron width={16} /></button>
+        </div>}
+      </>}
+      {panel === "program" && workout?.slots.map(s => <button key={s.id} type="button" className="ec-action"
+        aria-current={s === slot ? "true" : undefined} onClick={() => jump(s.id)}>
+        <span>{slotLabel(s)} · {s.name}</span>{s === slot ? <IconCheck /> : <IconChevron />}
+      </button>)}
+      {panel === "saved" && <Suspense fallback={<p>Загрузка…</p>}><CardSaved keys={saved} close={close} /></Suspense>}
+      {panel === "plan" && current && <PlanSheet placement={current} />}
+      {panel === "note" && current && <CardNotes placement={current} close={close} />}
+      {panel === "technique" && technique && <CardTechnique technique={technique} suggestion={entry?.preset?.suggestion} />}
+      {panel === "atlas" && <CardAtlas map={map} name={name} />}
+      {panel === "equipment" && media?.equipment && <Equipment src={media.equipment} name={media.equipmentName || "Инвентарь"} />}
+      {panel === "draft" && <div className="ec-text"><p>Демонстрация из дневника пока не подтверждена тренером.</p>
+        <p>Нажмите на этап под показом, чтобы рассмотреть положение тела.</p></div>}
+      {panel === "pending" && <div className="ec-text"><p>Для этого варианта упражнения демонстрация ещё не подтверждена. Пока доступны инструкция и карта мышц.</p></div>}
+      {panel === "remove" && trial && workout && <>
+        <p>«{slot.name}» исчезнет из тренировки. В каталоге упражнение останется.</p>
+        <div className="ec-pager">
+          <button type="button" onClick={close}>Отмена</button>
+          <button type="button" className="danger" onClick={() => { diary.removeSlot(workout.id, slot.id); nav.pop(); }}>Убрать</button>
+        </div>
+      </>}
+    </Sheet>}
+  </article>;
 }
