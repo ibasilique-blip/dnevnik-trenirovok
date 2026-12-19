@@ -138,6 +138,13 @@ export interface ExerciseLog {
   /** Explicit confirmation for this exercise in this session; missing = unconfirmed. */
   techniqueStable?: boolean;
   manualWeightOverride?: boolean;
+  /** Session-only. Keep the prescription and the planned queue intact. */
+  liveAdjusted?: boolean;
+  liveTarget?: { from: number; weight?: number; reps?: number };
+  liveStopped?: number;
+  liveBeforeStop?: boolean;
+  livePrompt?: number;
+  liveStopPrompt?: number;
   videoDone: boolean;
   repMin: number;
   repMax: number;
@@ -176,6 +183,15 @@ export interface Session {
   cursor: number;
   reviewing: boolean;
   restUntil: number | null;
+  /** Source is the completed queue position, even if another slot is next. */
+  livePause?: {
+    source: number;
+    kind: "rest" | "weight" | "target" | "stop" | "keep";
+    applied?: boolean;
+    wasAdjusted?: boolean;
+    deadline?: number;
+    added?: number;
+  };
   deloadApplied: boolean;
   queue: QueueStep[];
   exercises: ExerciseLog[];

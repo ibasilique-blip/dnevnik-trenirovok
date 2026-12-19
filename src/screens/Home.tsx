@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import { createSession, deloadDue, estimateMinutes, formatRepRange, groupSlots, slotLabel } from "../logic";
-import { atStep, briefName, exercises, kg, recorded, setProblem, sets, timerText } from "../orientation";
+import { atStep, briefName, exercises, kg, prescription, recorded, setProblem, sets, timerText } from "../orientation";
 import { IconCheck, IconChevron, IconClose, IconEdit, IconPlay, IconTime } from "../icons";
 import type { Session, Workout } from "../types";
 import { LoadShortcut } from "./Load";
+import { effectivePlan, skipped } from "../live-session";
 import { Plates } from "./Plates";
 
 function RestLabel({until}:{until:number}) {
@@ -31,7 +32,7 @@ export function Plan({session, workout, live = false}: {session: Session; workou
       {group.map(log => {
         const slot = workout.slots.find(s=>s.id===log.id);
         const isCurrent = current === log.id;
-        const completed = live && (session.reviewing ? log.sets.every(set => !setProblem(log,set)) : !session.queue.slice(session.cursor).some(t => t.slotId===log.id));
+        const completed = live && log.liveStopped == null && (session.reviewing ? log.sets.every(set => !setProblem(log,set)) : !session.queue.slice(session.cursor).some(t => t.slotId===log.id));
         const weight = log.plannedWeight;
         return <button type="button" key={log.id} disabled={!slot}
           className={"entry"+(isCurrent?" current":"")+(completed?" complete":"")}
@@ -39,7 +40,7 @@ export function Plan({session, workout, live = false}: {session: Session; workou
           onClick={()=>nav.push({name:"detail",workoutId:workout.id,slotId:log.id})}>
           <span className="mark">{completed ? <IconCheck width={18} height={18} aria-hidden={false} aria-label="Выполнено"/> : slotLabel(log)}</span>
           <span className="exercise"><strong>{briefName(log.name)}</strong>
-            <small>{isCurrent && <b>Сейчас · </b>}{log.sets.length} × {log.repsAreMax?"макс.":formatRepRange(log)}{log.unilateral?" на сторону":""}{slot?.trial?" · проба":""}</small>
+            <small>{isCurrent && <b>Сейчас · </b>}{log.liveStopped != null && "Досрочно · "}{log.sets.length} × {log.repsAreMax?"макс.":formatRepRange(log)}{log.unilateral?" на сторону":""}{slot?.trial?" · проба":""}</small>
           </span>
           <span className="load">{log.loadMode==="time" ? "" : weight == null ?
             log.loadMode==="bodyweight" ? "Свой вес" : "—" :
@@ -71,6 +72,9 @@ export function HomeScreen() {
   const session = active ?? createSession(program, workout.id, "preview");
   const i = program.workouts.indexOf(workout);
   const focus = active && atStep(active);
+  const today = focus && effectivePlan(focus.log, focus.step.setIndex);
+  const doneCount = !active ? 0 : active.reviewing ? recorded(active)
+    : active.queue.filter((_,i) => i < active.cursor && !skipped(active,i)).length;
   const minutes = estimateMinutes(session.exercises.map(l=>({unilateral:l.unilateral,sets:l.sets.length})),program.restSeconds);
   const start = () => {
     if (!active) diary.startWorkout(workout.id);
@@ -83,7 +87,7 @@ export function HomeScreen() {
           aria-label={workout.name + ". Сменить тренировку"} aria-haspopup="dialog" onClick={()=>chooser.current?.showModal()}>
           {workout.name}<IconChevron className="down" width={26} height={26}/></button>}</h1>
         <div className="facts">
-          {active ? <><span>{active.reviewing ? recorded(active) : active.cursor} из {active.queue.length} подходов</span>
+          {active ? <><span>{doneCount} из {active.queue.length} подходов</span>
             <span>{active.reviewing ? "Итоги" : active.restUntil ? <RestLabel until={active.restUntil}/> : "В процессе"}</span></> :
             <><span>{exercises(session.exercises.length)}</span><span>{sets(session.queue.length)}</span>
             <span><IconTime width={16} height={16}/>≈{minutes} мин</span></>}
@@ -91,9 +95,10 @@ export function HomeScreen() {
       </div>
       {!active ? <Plates current={i} count={program.workouts.length}/> :
         <div className="resume-state">
-          <progress max={active.queue.length || 1} value={active.reviewing ? recorded(active) : active.cursor} aria-label="Выполнено подходов"/>
+          <progress max={active.queue.length || 1} value={doneCount} aria-label="Выполнено подходов"/>
           <h2>{active.reviewing ? "Проверить итоги" : focus ? briefName(focus.log.name) : "Завершить тренировку"}</h2>
           {focus && !active.reviewing && <p className="meta">Подход {focus.step.setIndex+1} из {focus.log.sets.length}</p>}
+          {focus && today && today !== focus.log && !active.reviewing && <p className="meta">Сегодня · {prescription(today)}</p>}
         </div>}
       {!active && workout.id!==next.id && <button type="button" className="minor" onClick={()=>nav.go({name:"home"})}>По плану — {next.name.toLowerCase()}</button>}
       {!active && <Deload/>}

@@ -7,12 +7,12 @@ import { LoadScreen } from "./screens/Load";
 import { HomeScreen } from "./screens/Home";
 import { WorkoutScreen } from "./screens/Workout";
 import { DetailScreen } from "./screens/Detail";
-import { SessionScreen } from "./screens/Session";
 import { ChartScreen, ProgressScreen } from "./screens/Progress";
 import { SettingsScreen } from "./screens/Settings";
 import { HistoryScreen, SessionDetailScreen } from "./screens/History";
 import { EditorScreen, SlotEditor } from "./screens/Editor";
 
+const SessionScreen = lazy(() => import("./screens/Session").then(m => ({ default: m.SessionScreen })));
 const LibraryScreen = lazy(() => import("./screens/Library"));
 
 const TABS: Route["name"][] = ["home", "progress", "library", "settings"];
@@ -72,7 +72,7 @@ export function App() {
           {route.name === "detail" && <DetailScreen workoutId={route.workoutId} slotId={route.slotId}/>}
           {route.name === "edit" && <EditorScreen workoutId={route.workoutId} />}
           {route.name === "slot" && <SlotEditor workoutId={route.workoutId} slotId={route.slotId} />}
-          {route.name === "session" && <SessionScreen />}
+          {route.name === "session" && <Suspense fallback={<p className="hint">Открываем тренировку…</p>}><SessionScreen /></Suspense>}
           {route.name === "history" && <HistoryScreen />}
           {route.name === "sessionDetail" && <SessionDetailScreen sessionId={route.sessionId} />}
           {route.name === "progress" && <ProgressScreen />}

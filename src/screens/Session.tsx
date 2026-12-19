@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { ExerciseLog, LoggedSet, Session } from "../types";
@@ -9,6 +9,10 @@ import { atStep, briefName, kg, prescription, recorded, setProblem, timerText } 
 import { summary } from "./History";
 import { IconCheck, IconChevron, IconHistory, IconBook } from "../icons";
 
+import { changeTimer, completeStep, correctPrevious, effectivePlan, endRest, neighbour, pendingAdvice,
+  resetTarget, respond, skipped, undoPause } from "../live-session";
+import { LiveOffer } from "./LiveOffer";
+
 export function SessionScreen() {
   const diary = useDiary();
   const session = diary.active;
@@ -18,6 +22,9 @@ export function SessionScreen() {
   const [now, tick] = useState(Date.now);
   const rest = session?.restUntil;
   const program = diary.program!;
+  const ctx = useMemo(() => ({ program, sessions: diary.sessions, loadEntries: diary.loadEntries ?? [] }),
+    [program, diary.sessions, diary.loadEntries]);
+  const advice = useMemo(() => session && pendingAdvice(session, ctx), [session, ctx]);
   useEffect(() => {
     void holdScreen();
     const wake = () => {if (document.visibilityState === "visible") {void holdScreen(); tick(Date.now());}};
@@ -42,15 +49,16 @@ export function SessionScreen() {
     <p className="empty">Не удалось найти подход. Вернитесь к плану тренировки.</p></>;
   const {log, set, step, index} = item;
   const slot = findSlot(program, log.slotId)?.slot;
-  const prev = atStep(session,session.cursor-1);
-  const next = atStep(session,session.cursor+1);
+  const plan = effectivePlan(log, step.setIndex);
+  const prev = atStep(session, neighbour(session, -1));
+  const next = atStep(session, neighbour(session, 1));
   const problem = setProblem(log,set);
   const variant = log.name.slice(briefName(log.name).length).trim().replace(/^\(|\)$/g,"");
   const manual = manualEntry(log.contentKey);
   const time = log.loadMode === "time";
   const weightLabel = log.loadMode === "assisted" ? "Помощь" : "Вес";
-  const pending = session.queue.length - session.cursor;
-  const last = pending === 1;
+  const last = !next;
+  const done = session.queue.filter((_,i) => i < session.cursor && !skipped(session,i)).length;
   const ordinal = slotLabel(log);
   const showWeight = log.loadMode === "weight" || log.loadMode === "assisted" || (log.loadMode === "bodyweight" && log.plannedWeight != null);
   const lastSet = diary.sessions.filter(s=>s.status==="done").sort((a,b)=>(b.finishedAt??0)-(a.finishedAt??0))
@@ -62,10 +70,17 @@ export function SessionScreen() {
   const patchSet = (recipe: (set: LoggedSet) => LoggedSet) => diary.patchActive(s=>({...s,
     exercises:s.exercises.map(e=>e.slotId!==log.slotId ? e : {...e,techniqueStable:false,
       sets:e.sets.map((v,i)=>i===step.setIndex ? recipe(v) : v)})}));
-  const adjust = (seconds:number) => diary.patchActive(s=>({...s,restUntil:Math.max(Date.now(),Math.max(s.restUntil??0,Date.now())+seconds*1000)}));
+  const adjust = (seconds:number) => {
+    const at = Date.now();
+    diary.patchActive(s => changeTimer(s, seconds, at));
+  };
+  const reply = (accept: boolean) => {
+    const at = Date.now();
+    if (advice) diary.patchActive(s => respond(s, ctx, advice, accept, at));
+  };
   const previous = () => {
     showMore(false);
-    diary.patchActive(s=>({...s,cursor:Math.max(0,s.cursor-1),restUntil:null}));
+    diary.patchActive(correctPrevious);
   };
   const complete = () => {
     if (problem) {
@@ -80,11 +95,9 @@ export function SessionScreen() {
       return;
     }
     if (program.sound) unlockAudio();
-    const end = Date.now()+program.restSeconds*1000;
-    tick(Date.now());
-    diary.patchActive(s=> s.cursor!==session.cursor || s.restUntil!=null ? s : ({
-      ...s, cursor:last?s.cursor:s.cursor+1, reviewing:last, restUntil:last?null:end,
-    }));
+    const at = Date.now();
+    tick(at);
+    diary.patchActive(s => completeStep(s, session.cursor, ctx, at));
     if (program.vibrate) vibrate(20);
   };
 
@@ -100,7 +113,7 @@ export function SessionScreen() {
     {prev && <button type="button" className="row-btn" onClick={previous}><span>Исправить прошлый подход<small>{briefName(prev.log.name)}</small></span><IconHistory/></button>}
     <button type="button" className="row-btn" onClick={goHome}><span>Свернуть тренировку<small>Можно продолжить с этого подхода</small></span><IconChevron/></button>
     <button type="button" className="row-btn" disabled={!recorded(session)}
-      onClick={()=>{showMore(false);diary.patchActive(s=>({...s,reviewing:true,restUntil:null}))}}>
+      onClick={()=>{showMore(false);diary.patchActive(s=>({...endRest(s),reviewing:true}))}}>
       <span>Завершить досрочно<small>{recorded(session) ? "Проверить записи перед сохранением" : "Пока нет заполненных подходов"}</small></span><IconChevron/></button>
     <div className="dock"><button type="button" className="btn-primary" onClick={()=>showMore(false)}>Вернуться к подходу</button></div>
   </section>;
@@ -109,28 +122,29 @@ export function SessionScreen() {
     <button type="button" className="minor" onClick={goHome} aria-label="Свернуть тренировку"><IconChevron width={22} height={22}/>{session.workoutName}</button>
     <button type="button" className="minor" onClick={()=>showMore(true)}>Ещё</button>
   </header>;
-  const track = <div className="track" role="progressbar" aria-label="Выполнено подходов" aria-valuemin={0} aria-valuenow={session.cursor} aria-valuemax={session.queue.length}>
-    {session.queue.map((_,i)=><i key={i} className={i<session.cursor?"passed":i===session.cursor?"now":""}/>)}
+  const track = <div className="track" role="progressbar" aria-label="Выполнено подходов" aria-valuemin={0} aria-valuenow={done} aria-valuemax={session.queue.length}>
+    {session.queue.map((_,i)=><i key={i} className={skipped(session,i)?"skipped":i<session.cursor?"passed":i===session.cursor?"now":""}/>)}
   </div>;
   const technique = slot && <button type="button" className="minor technique" onClick={detail}><IconBook width={17} height={17}/>Техника</button>;
-  if (rest != null) return <section className="flow rest-screen">
+  if (rest != null) return <section className={"flow rest-screen" + (advice || session.livePause?.applied ? " has-live" : "")}>
     {head}{track}
     <div className="timer-face">
       <h1 aria-live="polite">{now < rest ? "Отдых" : "Время следующего подхода"}</h1>
       <div role="timer" className="timer-num">{timerText(rest-now)}</div>
       <div className="timer-options">
         <button type="button" className="btn-ghost" disabled={now>=rest} onClick={()=>adjust(-15)}>−15 с</button>
-        <button type="button" className="btn-ghost" onClick={()=>adjust(30)}>+30 с</button>
+        {advice?.kind !== "rest" && <button type="button" className="btn-ghost" onClick={()=>adjust(30)}>+30 с</button>}
       </div>
     </div>
+    <LiveOffer session={session} advice={advice} onReply={reply} onUndo={() => diary.patchActive(undoPause)}/>
     <div className="after-rest">
       <div className="upcoming">Далее · {ordinal} · Подход {step.setIndex+1} из {log.sets.length}</div>
       <h2>{briefName(log.name)}</h2>
-      <div className="plan-line"><span>{prescription(log)}</span>{technique}</div>
+      <div className="plan-line"><span>{plan !== log && "Сегодня · "}{prescription(plan)}</span>{technique}</div>
     </div>
     <div className="dock">
       {prev && <button type="button" className="minor correct" onClick={previous}><IconHistory width={17} height={17}/>Исправить прошлый подход</button>}
-      <button type="button" className="btn-primary" onClick={()=>diary.patchActive(s=>({...s,restUntil:null}))}>{now<rest?"Пропустить отдых":"К подходу"}</button>
+      <button type="button" className={advice ? "btn-ghost live-continue" : "btn-primary"} onClick={()=>diary.patchActive(endRest)}>{now<rest?"Пропустить отдых":"К подходу"}</button>
     </div>
   </section>;
 
@@ -144,7 +158,9 @@ export function SessionScreen() {
       <div className="instructions">
         <h1>{briefName(log.name)}</h1>
         {variant && <p className="variation">{variant}</p>}
-        <div className="plan-line"><span>План · {prescription(log)}</span>{technique}</div>
+        <div className="plan-line"><span>{plan === log ? "План" : "Сегодня"} · {prescription(plan)}</span>{technique}</div>
+        {plan !== log && <div className="live-original"><span>План · {prescription(log)}</span>
+          <button type="button" className="minor live-undo" onClick={() => diary.patchActive(s => resetTarget(s, log.slotId))}>Вернуть план</button></div>}
         {slot?.weightNote && <p className="variation">{slot.weightNote}</p>}
         {lastSet && <p className="past-value">В прошлый раз · {lastSet.weight!=null?kg(lastSet.weight)+" × ":""}
           {log.unilateral ? lastSet.left.reps+" слева, "+lastSet.right.reps+" справа" : lastSet.reps}{log.loadMode==="time"?" с":""}</p>}
@@ -280,8 +296,9 @@ function Review({ session }: { session: Session }) {
 
   return (
     <div className="review">
-      <TopBar title="Итоги" onBack={() => diary.patchActive((s) => ({ ...s, reviewing: false }))} />
+      <TopBar title="Итоги" onBack={() => diary.patchActive(s => s.livePause?.applied ? undoPause(s) : { ...s, reviewing: false })} />
       <h1 className="display">{session.workoutName}</h1>
+      {session.livePause?.applied && <LiveOffer session={session} advice={null} onReply={() => {}} onUndo={() => diary.patchActive(undoPause)}/>}
       <p className="meta">Записано {count} из {session.queue.length} подходов</p>
       {count < session.queue.length && <p className="hint">{advances ? "После сохранения откроется следующая тренировка. " : ""}План для незавершённых упражнений останется прежним.</p>}
       {session.deloadApplied && <p className="meta">Разгрузка. План не меняется.</p>}
@@ -291,7 +308,7 @@ function Review({ session }: { session: Session }) {
           log={log}
           decision={decisions[index]}
           weight={Object.prototype.hasOwnProperty.call(weights, log.slotId) ? weights[log.slotId] : decisions[index].nextWeight}
-          locked={session.deloadApplied || !completeLog(session, log) || !findSlot(diary.program!, log.slotId) || (findSlot(diary.program!, log.slotId)?.slot.planEditedAt ?? 0) > session.startedAt}
+          locked={!!log.liveAdjusted || session.deloadApplied || !completeLog(session, log) || !findSlot(diary.program!, log.slotId) || (findSlot(diary.program!, log.slotId)?.slot.planEditedAt ?? 0) > session.startedAt}
           onTechnique={(stable) => diary.patchActive((s) => ({ ...s, exercises: s.exercises.map((item) => item.slotId === log.slotId ? { ...item, techniqueStable: stable } : item) }))}
           onWeight={(n) => setWeights((cur) => ({ ...cur, [log.slotId]: n }))}
         />

@@ -257,7 +257,7 @@ export function decide(input: DecisionInput): Decision {
 function inputForLog(log: ExerciseLog, prior: PriorPoint[], expectedSets = log.sets.length, deload = false): DecisionInput {
   return { mode: log.loadMode, repMin: log.repMin, repMax: log.repMax, repsAreMax: log.repsAreMax,
     weight: log.plannedWeight, increment: log.increment, sets: performanceSets(log), prior,
-    expectedSets: log.sets.length === expectedSets ? expectedSets : 0, techniqueStable: log.techniqueStable === true, unilateral: log.unilateral, contentKey: log.contentKey, deload };
+    expectedSets: !log.liveAdjusted && log.sets.length === expectedSets ? expectedSets : 0, techniqueStable: log.techniqueStable === true, unilateral: log.unilateral, contentKey: log.contentKey, deload };
 }
 
 export function priorFromLog(log: ExerciseLog, expectedSets = log.sets.length, deload = false): PriorPoint {
@@ -266,7 +266,10 @@ export function priorFromLog(log: ExerciseLog, expectedSets = log.sets.length, d
 }
 
 export function decideForLog(log: ExerciseLog, prior: PriorPoint[], expectedSets = log.sets.length, deload = false): Decision {
-  return decide(inputForLog(log, prior, expectedSets, deload));
+  const result = decide(inputForLog(log, prior, expectedSets, deload));
+  if (!log.liveAdjusted) return result;
+  const reason = log.liveStopped != null ? "Упражнение завершено досрочно." : "Нагрузка или отдых изменены только на сегодня.";
+  return { ...result, reason: reason + " План сохранён. Этот результат не идёт в зачёт повышения." };
 }
 
 export function plannedSetCount(session: Session, slotId: string): number {
@@ -506,9 +509,9 @@ export function finishSessionWithHistory(
     if (manualEntry(log.contentKey)) {
       return { ...applyDecision(log, decision, log.plannedWeight, true), tagAfter: null };
     }
-    if (session.deloadApplied || locked || !completeLog(session, log)) {
+    if (log.liveAdjusted || session.deloadApplied || locked || !completeLog(session, log)) {
       return { ...applyDecision(log, decision, log.plannedWeight, true), tagAfter: null,
-        reason: session.deloadApplied || locked ? decision.reason : "Неполные подходы или RIR. План без изменений.",
+        reason: log.liveAdjusted || session.deloadApplied || locked ? decision.reason : "Неполные подходы или RIR. План без изменений.",
         suggestReduce: false, suggestAddWeight: false, addWeightTo: null };
     }
     const override = overrideMap.get(log.slotId);
@@ -523,6 +526,7 @@ export function finishSessionWithHistory(
   const finished: Session = {
     ...session,
     status: "done",
+    livePause: undefined,
     reviewing: false,
     restUntil: null,
     finishedAt: now,
@@ -717,6 +721,31 @@ export function moveSlot(slots: ExerciseSlot[], index: number, dir: -1 | 1): Exe
   return copy;
 }
 
+// Version 1 remains readable. Validate optional in-session fields before they
+// can hide a queued set, restore an undo action or affect eligibility.
+function validLiveFields(session: Session) {
+  const p = session.livePause;
+  if (p !== undefined) {
+    if (!p || session.status !== "active" || !Number.isInteger(p.source) || p.source < 0 ||
+        !session.queue?.[p.source] || !["rest", "target", "weight", "keep", "stop"].includes(p.kind) ||
+        (p.applied !== undefined && typeof p.applied !== "boolean") ||
+        (p.wasAdjusted !== undefined && typeof p.wasAdjusted !== "boolean") ||
+        (p.applied && !validValue(p.deadline)) || (p.added !== undefined && !validValue(p.added))) return false;
+  }
+  return !Array.isArray(session.exercises) || session.exercises.every(log => {
+    if (!log) return false;
+    const index = (n: number) => Number.isInteger(n) && n >= 0 && n < log.sets?.length;
+    if ([log.liveAdjusted, log.liveBeforeStop].some(v => v !== undefined && typeof v !== "boolean") ||
+        [log.livePrompt, log.liveStopPrompt].some(n => n !== undefined && !index(n))) return false;
+    if (log.liveStopped !== undefined && (!log.liveAdjusted || !index(log.liveStopped) || log.liveStopped < 1)) return false;
+    const t = log.liveTarget;
+    if (t === undefined) return true;
+    if (!t || !log.liveAdjusted || !index(t.from) || t.from < 1 || manualEntry(log.contentKey)) return false;
+    if (t.reps !== undefined) return t.weight === undefined && Number.isInteger(t.reps) && t.reps > 0;
+    return log.loadMode !== "time" && validValue(t.weight);
+  });
+}
+
 export function parseBackup(raw: unknown): { ok: true; data: BackupFile } | { ok: false; error: string } {
   if (!raw || typeof raw !== "object") return { ok: false, error: "Файл пустой или это не JSON." };
   const o = raw as Partial<BackupFile>;
@@ -736,6 +765,7 @@ export function parseBackup(raw: unknown): { ok: true; data: BackupFile } | { ok
         (session.status !== "active" && session.status !== "done")) {
       return { ok: false, error: "История в файле повреждена." };
     }
+    if (!validLiveFields(session)) return { ok: false, error: "Проверьте временные изменения нагрузки в копии." };
     sessionIds.add(session.id);
   }
   if (o.loadEntries !== undefined && !validLoadEntries(o.loadEntries, o.sessions)) {

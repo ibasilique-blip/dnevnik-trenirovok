@@ -225,3 +225,43 @@
   .flow .past-value { margin-bottom: 4px; }
   .set-entry > .set-row { margin-top: 4px; }
 }
+
+/* The suggestion lives inside the pause. No modal, extra alert or change to the set-entry dock. */
+.track .skipped { background: transparent; border: 1px solid var(--line); }
+.has-live .timer-face { padding: clamp(8px, 2.2dvh, 22px) 0 18px; }
+.has-live .timer-num { font-size: clamp(3.5rem, 9dvh, 5rem); margin: 0 0 12px; }
+.has-live .after-rest { border-top: 0; padding-top: 18px; }
+.has-live .upcoming { margin-bottom: 5px; }
+.has-live .after-rest h2 { font-size: 1.25rem; }
+.live-offer, .live-result { padding: 16px; background: var(--elev); border-radius: var(--radius); }
+.live-offer h2 { font-size: 1.25rem; line-height: 1.18; }
+.live-offer p { margin: 5px 0; font-size: 1rem; line-height: 1.35; }
+.live-offer small, .live-result small { display: block; color: var(--muted); font-size: .875rem; }
+.live-offer small:first-child { margin-bottom: 6px; color: var(--accent); }
+.live-options, .live-result, .live-original { display: flex; align-items: center; gap: 12px; }
+.live-options { margin-top: 13px; flex-wrap: wrap; }
+.live-options .live-accept { background: var(--accent); color: #102121; font-weight: 610; padding: 0 12px; flex: 1 0 auto; max-width: 100%; }
+.live-options .live-dismiss { color: var(--text); flex: 1 0 auto; justify-content: center; }
+.live-continue { width: 100%; min-height: 54px; }
+.live-result, .live-original { justify-content: space-between; padding-block: 8px; }
+.live-result { font-weight: 540; }
+.live-result small { font-weight: 400; }
+.live-original { font-size: .875rem; color: var(--muted); }
+.live-undo { flex: none; }
+@media (max-height: 740px) {
+  .has-live .timer-face { padding: 8px 0 12px; }
+  .has-live .timer-num { font-size: 3.5rem; margin-bottom: 8px; }
+  .has-live .timer-face h1 { font-size: 1rem; }
+  .live-offer { padding: 12px; }
+  .live-options { margin-top: 8px; gap: 8px; }
+  .has-live .after-rest { padding-top: 12px; }
+}
+.flow .plan-line .technique, .live-original .live-undo { flex-shrink: 0; white-space: nowrap; }
+.minor.live-undo { color: var(--accent); }
+.live-options .live-accept:active { background: var(--accent-press); }
+@media (max-height: 640px) {
+  .rest-screen .timer-face { padding: 6px 0 10px; }
+  .rest-screen .timer-num { font-size: 3.4rem; margin: 0 0 8px; }
+  .rest-screen .after-rest { padding-top: 10px; }
+  .live-options .live-accept { min-height: 46px; }
+}
