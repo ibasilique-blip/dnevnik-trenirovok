@@ -34,7 +34,7 @@ Inferred from the brief because this session did not pause for a naming intervie
 
 ## Brand Commitments
 
-Dark background, orange accent, numbered superset marks 1a/1b with a connecting line, and the coach's three tags: «Увеличиваем вес», «Оставляем вес», «Закрепляем вес». Pinned by the coach-app screenshots.
+Graphite background, soft turquoise accent, numbered superset marks 1a/1b with a connecting line, and the coach's three tags: «Увеличиваем вес», «Оставляем вес», «Закрепляем вес». Turquoise updated to match the latest owner preference.
 
 ## Evidence on Hand
 

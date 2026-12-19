@@ -1,0 +1,227 @@
+.route-session .main{padding-bottom:calc(148px + var(--safe-b))}
+.flow{font-variant-numeric:tabular-nums}
+.flow-top,.position,.plan-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.flow-top{padding-bottom:6px}
+.flow-top .minor{color:var(--text);font-size:1rem;min-width:48px}
+.flow-top button:last-child{justify-content:flex-end}
+.flow-top svg{transform:rotate(90deg);margin-left:-3px}
+.track{display:flex;gap:4px;height:5px;overflow:hidden}
+.track i{flex:1 1 0;background:var(--line);border-radius:1px}
+.track .passed{background:var(--text)}
+.track .now{background:var(--accent)}
+.position{margin:12px 0 8px;font-size:.9125rem;color:var(--muted)}
+.position>span:last-child{color:var(--accent);font-weight:550}
+.instructions h1,.after-rest h2{font-size:1.75rem;margin:0;line-height:1.12}
+.variation,.past-value{margin:5px 0;color:var(--muted);font-size:.9375rem}
+.variation::first-letter{text-transform:uppercase}
+.plan-line{margin-top:5px;font-size:.9375rem;min-height:44px;line-height:1.3;color:var(--text)}
+.plan-line .technique{font-size:.875rem;color:var(--muted)}
+.past-value{margin:0 0 14px}
+.record{min-width:0}
+.rir-help{color:var(--muted);font-size:.875rem;line-height:1.5}
+.rir-help summary{width:max-content;display:flex;gap:7px;align-items:center;min-height:44px;list-style:none}
+.rir-help summary::-webkit-details-marker{display:none}
+.rir-help summary::before{content:"";width:6px;height:6px;transform:rotate(-45deg);border:solid currentColor;border-width:0 1.5px 1.5px 0}
+.rir-help[open] summary::before{transform:rotate(45deg)}
+.rir-help p{margin:0 0 20px}
+.next-step,.flow .error{text-align:center;font-size:.875rem;line-height:1.3;margin:0 0 11px}
+.next-step{color:var(--muted);text-wrap:balance}
+.next-step span{color:var(--text)}
+.next-step{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flow .error{font-weight:500}
+.correct{display:flex;margin:0 auto 10px}
+.timer-face{text-align:center;padding:clamp(30px,8dvh,86px) 0 clamp(32px,7dvh,78px)}
+.timer-face h1{color:var(--muted);font-size:1.25rem;font-weight:480;letter-spacing:-.015em}
+.timer-num{font-size:5.75rem;font-weight:550;line-height:1.12;letter-spacing:-.04em;margin:4px 0 24px}
+.timer-options{display:flex;justify-content:center;gap:10px}
+.timer-options button{min-width:102px}
+.after-rest{border-top:1px solid var(--line);padding-top:22px}
+.upcoming{font-size:.9375rem;color:var(--accent);margin-bottom:12px}
+.more-set h2{margin-bottom:24px}
+.more-set textarea{margin-bottom:16px}
+.review .card h2{font-size:1.125rem;line-height:1.25;letter-spacing:-.02em}
+.review .card .word{color:var(--accent);font-size:.9375rem}
+.review .card{padding-block:22px}
+.review .check{margin:6px 0}
+.review .card .fold{margin:4px 0;border:0}
+.review .card .fold summary{font-size:.9375rem;color:var(--muted);font-weight:500}
+@media(max-width:369px){
+  .instructions h1{font-size:1.5rem}
+  .position,.plan-line{font-size:.875rem}
+}
+@media(min-width:500px){
+  .instructions h1{font-size:2rem}
+}
+@media(min-width:960px){
+  .route-session .main:has(.perform){width:min(100%,var(--wide));padding-bottom:40px}
+  .flow:has(.perform) .position{margin-top:32px}
+  .perform{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:8%;margin-top:40px;align-items:start}
+  .instructions h1{font-size:2.5rem}
+  .variation{font-size:1.125rem;margin:10px 0 25px}
+  .plan-line{font-size:1.0625rem}
+  .instructions .plan-line{align-items:start;flex-direction:column;gap:16px;margin-top:24px}
+  .instructions .technique{font-size:1rem}
+  .perform+.dock{width:50.6%;margin:16px 0 0 auto;position:static;padding:0}
+  .next-step{margin-bottom:18px}
+}
+.flow .correct{margin:0 auto 6px;display:flex}
+@media(max-height:740px) and (max-width:899px) {
+  .route-session .main:has(.flow){padding-top:var(--safe-t)}
+  .flow-top{padding-bottom:4px}
+  .position{margin:8px 0}
+  .flow .instructions h1{font-size:1.375rem}
+  .flow .instructions .variation{margin:3px 0 0;font-size:.875rem}
+  .instructions .plan-line{margin-top:0;min-height:38px}
+  .flow .dock{padding-block:6px calc(8px + var(--safe-b))}
+  .flow .dock .btn-primary{min-height:52px}
+  .timer-face{padding:32px 0}
+  .timer-num{font-size:4.75rem}
+}
+
+
+/* The same input and reserve controls serve single and unilateral sets. */
+.route-session { --space: 16px; }
+.set-entry .rir::before { display: none; }
+.set-entry .rir button span { display: contents; }
+.side-copy {
+  float: right;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 550;
+  min-height: 44px;
+  margin: -10px 0 0;
+}
+.set-entry .field { scroll-margin-block: 60px calc(128px + var(--safe-b)); }
+.set-entry > .set-row { margin-top: 10px; }
+.set-entry .rir-help { margin-top: 6px; }
+.flow-top .minor:last-child { color: var(--accent); }
+.set-entry {
+  --inset: 14px;
+  --accent-ink: #102121;
+  --caption: 82px;
+  --control: 52px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.side, .set-fields {
+  min-width: 0;
+  border: none;
+  margin: 12px 0 0;
+  padding: var(--inset);
+  border-radius: 20px;
+  background: #1d2222;
+}
+.side legend {
+  float: left;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.side-left, .side-right {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--accent);
+  background: linear-gradient(90deg, var(--accent) 50%, transparent 50%);
+  border-radius: 50%;
+}
+.side-right { transform: rotate(180deg); }
+.side-diff { float: right; margin: 3px 0 8px; font-size: 14px; color: var(--muted); }
+.set-row {
+  clear: both;
+  display: grid;
+  grid-template-columns: var(--caption) minmax(0, 1fr);
+  align-items: center;
+  font-size: 15px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.set-row label {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  padding-right: 6px;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.set-entry > .set-row {
+  grid-template-columns: minmax(var(--caption), max-content) minmax(0, 1fr);
+  padding: 0 var(--inset);
+  margin-bottom: 16px;
+}
+.set-row + .set-row { margin-top: 12px; }
+.set-stepper {
+  display: grid;
+  grid-template-columns: var(--control) minmax(0, 1fr) var(--control);
+  align-items: center;
+  background: var(--field);
+  border-radius: 14px;
+}
+.set-stepper button, .set-stepper input {
+  min-height: var(--control);
+  padding: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--text);
+}
+.set-stepper input { font-weight: 650; }
+.set-stepper input::placeholder { color: var(--muted); opacity: 1; }
+.set-stepper button { font-weight: 450; color: #8adcd7; }
+.set-stepper button:active { background: var(--line); }
+.set-entry .rir {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.set-entry .rir button {
+  width: 44px;
+  min-height: 44px;
+  flex: none;
+  transition: none;
+  font-size: 17px;
+  font-weight: 550;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid #627471;
+}
+.set-entry .rir button:active { background: var(--line); }
+.set-entry .rir button.on {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  background: var(--accent);
+  font-weight: 750;
+}
+
+@media (max-width: 383px) {
+  .set-entry { --inset: 10px; --caption: 78px; --control: 48px; }
+}
+@media (max-width: 365px) {
+  .set-row + .set-row { grid-template-columns: 1fr; gap: 6px; }
+}
+@media (max-height: 725px) {
+  .set-entry { --control: 46px; }
+  .set-entry > .set-row { margin-bottom: 10px; }
+  .side, .set-fields { padding-block: 10px; margin-top: 10px; }
+  .side legend, .side-diff { margin-bottom: 8px; }
+  .set-row + .set-row { margin-top: 8px; }
+}
+
+@media (min-width: 500px) {
+  .set-entry .rir button { width: 48px; min-height: 48px; }
+}
+@media (max-width: 959px) {
+  .flow .instructions h1 { font-size: clamp(22px, 6.5vw, 27px); }
+}
+@media (max-height: 740px) {
+  .flow .instructions h1 { font-size: 22px; }
+  .flow .past-value { margin-bottom: 4px; }
+  .set-entry > .set-row { margin-top: 4px; }
+}

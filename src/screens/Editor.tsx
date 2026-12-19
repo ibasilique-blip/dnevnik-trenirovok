@@ -15,7 +15,7 @@ export function EditorScreen({ workoutId }: { workoutId: string }) {
   return (
     <div>
       <TopBar title={workout.name} onBack={() => nav.pop()} />
-      <p className="meta">Порядок и замена.</p>
+      <p className="meta">Нажмите на упражнение, чтобы изменить план или выбрать замену.</p>
       {workout.slots.map((slot, index) => (
         <div key={slot.id} className="row-btn">
           <button type="button" style={{ flex: 1, textAlign: "left" }} onClick={() => nav.push({ name: "slot", workoutId, slotId: slot.id })}>
@@ -27,10 +27,10 @@ export function EditorScreen({ workoutId }: { workoutId: string }) {
               {slot.trial ? " · на пробу" : ""}
             </small>
           </button>
-          <button type="button" className="btn-tiny" onClick={() => diary.reorder(workoutId, index, -1)}>
+          <button type="button" className="btn-tiny" disabled={index===0} onClick={() => diary.reorder(workoutId, index, -1)}>
             Выше
           </button>
-          <button type="button" className="btn-tiny" onClick={() => diary.reorder(workoutId, index, 1)}>
+          <button type="button" className="btn-tiny" disabled={index===workout.slots.length-1} onClick={() => diary.reorder(workoutId, index, 1)}>
             Ниже
           </button>
         </div>
@@ -176,7 +176,8 @@ export function SlotEditor({ workoutId, slotId }: { workoutId: string; slotId: s
         ))}
       </select>
       <p className="hint">Заметки и ссылка на видео останутся. Сотрите их в карточке, если они были про старое упражнение.</p>
-      <label className="lbl">Мышцы: нажатие переключает основные и дополнительные</label>
+      <details className="fold"><summary>Работающие мышцы</summary>
+      <p className="hint">Одно нажатие выбирает основную мышцу, второе — дополнительную, третье снимает выбор.</p>
       <div className="muscle-pick">
         {ALL_MUSCLES.map((id) => {
           const cls = muscles.primary.includes(id) ? "pri" : muscles.secondary.includes(id) ? "sec" : "";
@@ -187,6 +188,7 @@ export function SlotEditor({ workoutId, slotId }: { workoutId: string; slotId: s
           );
         })}
       </div>
+      </details>
       {!armed ? (
         <button type="button" className="btn-danger" style={{ marginTop: 18 }} onClick={() => setArmed(true)}>
           Удалить из тренировки

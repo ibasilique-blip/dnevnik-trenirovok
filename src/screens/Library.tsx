@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { IconChevron } from "../icons";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import { mediaFor, techniqueFor } from "../catalog";
@@ -25,14 +26,26 @@ export default function LibraryScreen({ workoutId, detail }: { workoutId?: strin
   const program = diary.program!;
   const [filters, setFilters] = useState(emptyFilters);
   const [limit, setLimit] = useState(page);
+  const [expanded, setExpanded] = useState(false);
+  const activeFilters = [filters.kind, filters.area, filters.gear].filter(Boolean);
   const position = useRef(0);
+  const lastOpened = useRef<string | null>(null);
   const items = useMemo(() => entries(program), [program]);
   const index = useMemo(() => buildIndex(items), [items]);
   const kinds = useMemo(() => options(items.map(i => i.kind)), [items]);
   const equipment = useMemo(() => options(items.map(i => i.gear)), [items]);
   const planned = useMemo(() => new Set(program.workouts.flatMap(w => w.slots.map(s => s.contentKey))), [program]);
   const results = useMemo(() => filterIndex(index, filters, planned), [index, filters, planned]);
-  useLayoutEffect(() => { window.scrollTo(0, detail ? 0 : position.current); }, [detail]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, detail ? 0 : position.current);
+    const returnTo = lastOpened.current;
+    if (!detail && returnTo) {
+      const frame = window.requestAnimationFrame(() => {
+        document.getElementById(returnTo)?.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, [detail]);
   function change(part: Partial<Filters>) {
     setFilters(f => ({ ...f, ...part }));
     setLimit(page);
@@ -56,10 +69,6 @@ export default function LibraryScreen({ workoutId, detail }: { workoutId?: strin
     <section className="guide">
       {workoutId && <TopBar title={program.workouts.find(w => w.id === workoutId)?.name || "Программа"} onBack={nav.pop} />}
       <h1 className="display">Каталог</h1>
-      <div className="guide-tabs">
-        {views.map(v => <button type="button" key={v} aria-pressed={filters.view === v}
-          onClick={() => change({ view: v })}>{v}</button>)}
-      </div>
       <div className="guide-search">
         <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>
@@ -67,24 +76,38 @@ export default function LibraryScreen({ workoutId, detail }: { workoutId?: strin
         <input type="search" className="field" aria-label="Поиск упражнений" placeholder="Упражнение или мышца"
           autoComplete="off" value={filters.query} onChange={e => change({ query: e.target.value })} />
       </div>
-      <div className="guide-controls">
+      <div className="guide-tabs" role="group" aria-label="Подборки упражнений">
+        {views.map(v => <button type="button" key={v} aria-pressed={filters.view === v}
+          onClick={() => change({ view: v })}>{v}</button>)}
+      </div>
+      <div className="guide-summary">
+        <button type="button" className="guide-filter" aria-expanded={expanded} aria-controls="guide-filters"
+          onClick={() => setExpanded(value => !value)}>
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+            <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+          </svg>
+          {expanded ? "Скрыть фильтры" : "Фильтры"}{activeFilters.length ? " · " + activeFilters.length : ""}
+        </button>
+        {filtered && <button type="button" className="guide-reset" onClick={() => change(emptyFilters)}>Сбросить</button>}
+        <span className="guide-found" role="status">{filtered ? "Найдено " + results.length : "Всего " + items.length}</span>
+      </div>
+      <div className="guide-controls" hidden={!expanded} id="guide-filters">
         {pick("kind", "Раздел", kinds)}{pick("area", "Мышцы", Object.keys(areas))}{pick("gear", "Инвентарь", equipment)}
       </div>
-      <div className="guide-count">
-        <span aria-live="polite">{filtered ? "Найдено " + results.length + " из " + items.length : "Упражнений в каталоге · " + items.length}</span>
-        {filtered && <button type="button" onClick={() => change(emptyFilters)}>Сбросить</button>}
-      </div>
+      {!expanded && activeFilters.length > 0 && <button type="button" className="guide-selection"
+        onClick={() => setExpanded(true)}>{activeFilters.join(" · ")}<IconChevron width={18} height={18} /></button>}
       {!results.length && <p className="empty">Совпадений нет. Попробуйте убрать фильтр или сократить запрос.</p>}
       {results.slice(0, limit).map(item => (
-        <button key={item.id} type="button" className="row-btn guide-row" onClick={() => {
+        <button key={item.id} id={"exercise-" + item.id} type="button" className="row-btn guide-row" onClick={event => {
+          lastOpened.current = event.currentTarget.id;
           position.current = window.scrollY;
           nav.push({ name: "libraryDetail", libraryId: item.id, workoutId });
         }}>
           <span><strong>{item.name}</strong>
-            <small>{labelMuscles(item)} · {item.gear}{item.sides ? " · по сторонам" : ""}</small>
+            <small>{planned.has(item.contentKey) && filters.view !== "В плане" && <span className="guide-planned">В плане · </span>}
+              {[labelMuscles(item), item.gear, item.sides && "по сторонам"].filter(Boolean).join(" · ")}</small>
           </span>
-          <span className="guide-mark" aria-hidden="true">{planned.has(item.contentKey) && <i />}›</span>
-          {planned.has(item.contentKey) && <span className="guide-sr">В плане</span>}
+          <IconChevron width={18} height={18} />
         </button>
       ))}
       {results.length > limit && <button type="button" className="btn-ghost guide-more"

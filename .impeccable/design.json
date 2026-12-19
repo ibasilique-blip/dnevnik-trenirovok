@@ -1,0 +1,371 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "title": "Design System: Дневник",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Графит",
+        "canonical": "#141717",
+        "tonalRamp": [
+          "oklch(15% 0.0046 196.79)",
+          "oklch(26% 0.0046 196.79)",
+          "oklch(38% 0.0046 196.79)",
+          "oklch(49% 0.0046 196.79)",
+          "oklch(61% 0.0046 196.79)",
+          "oklch(72% 0.0046 196.79)",
+          "oklch(84% 0.0046 196.79)",
+          "oklch(95% 0.0046 196.79)"
+        ]
+      },
+      "elev": {
+        "role": "neutral",
+        "displayName": "Фон диалога",
+        "canonical": "#202525",
+        "tonalRamp": [
+          "oklch(15% 0.0072 196.71)",
+          "oklch(26% 0.0072 196.71)",
+          "oklch(38% 0.0072 196.71)",
+          "oklch(49% 0.0072 196.71)",
+          "oklch(61% 0.0072 196.71)",
+          "oklch(72% 0.0072 196.71)",
+          "oklch(84% 0.0072 196.71)",
+          "oklch(95% 0.0072 196.71)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Поле ввода",
+        "canonical": "#292e2e",
+        "tonalRamp": [
+          "oklch(15% 0.0070 196.78)",
+          "oklch(26% 0.0070 196.78)",
+          "oklch(38% 0.0070 196.78)",
+          "oklch(49% 0.0070 196.78)",
+          "oklch(61% 0.0070 196.78)",
+          "oklch(72% 0.0070 196.78)",
+          "oklch(84% 0.0070 196.78)",
+          "oklch(95% 0.0070 196.78)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Разделитель",
+        "canonical": "#383e3d",
+        "tonalRamp": [
+          "oklch(15% 0.0082 184.84)",
+          "oklch(26% 0.0082 184.84)",
+          "oklch(38% 0.0082 184.84)",
+          "oklch(49% 0.0082 184.84)",
+          "oklch(61% 0.0082 184.84)",
+          "oklch(72% 0.0082 184.84)",
+          "oklch(84% 0.0082 184.84)",
+          "oklch(95% 0.0082 184.84)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Тёплый белый",
+        "canonical": "#f4f6f3",
+        "tonalRamp": [
+          "oklch(15% 0.0045 134.85)",
+          "oklch(26% 0.0045 134.85)",
+          "oklch(38% 0.0045 134.85)",
+          "oklch(49% 0.0045 134.85)",
+          "oklch(61% 0.0045 134.85)",
+          "oklch(72% 0.0045 134.85)",
+          "oklch(84% 0.0045 134.85)",
+          "oklch(95% 0.0045 134.85)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Серый текст",
+        "canonical": "#b2bcb9",
+        "tonalRamp": [
+          "oklch(15% 0.0119 176.21)",
+          "oklch(26% 0.0119 176.21)",
+          "oklch(38% 0.0119 176.21)",
+          "oklch(49% 0.0119 176.21)",
+          "oklch(61% 0.0119 176.21)",
+          "oklch(72% 0.0119 176.21)",
+          "oklch(84% 0.0119 176.21)",
+          "oklch(95% 0.0119 176.21)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Бирюзовый диск",
+        "canonical": "#6bcfcb",
+        "tonalRamp": [
+          "oklch(15% 0.0942 191.99)",
+          "oklch(26% 0.0942 191.99)",
+          "oklch(38% 0.0942 191.99)",
+          "oklch(49% 0.0942 191.99)",
+          "oklch(61% 0.0942 191.99)",
+          "oklch(72% 0.0942 191.99)",
+          "oklch(84% 0.0942 191.99)",
+          "oklch(95% 0.0942 191.99)"
+        ]
+      },
+      "accent-press": {
+        "role": "primary",
+        "displayName": "Нажатие",
+        "canonical": "#50afad",
+        "tonalRamp": [
+          "oklch(15% 0.0895 193.43)",
+          "oklch(26% 0.0895 193.43)",
+          "oklch(38% 0.0895 193.43)",
+          "oklch(49% 0.0895 193.43)",
+          "oklch(61% 0.0895 193.43)",
+          "oklch(72% 0.0895 193.43)",
+          "oklch(84% 0.0895 193.43)",
+          "oklch(95% 0.0895 193.43)"
+        ]
+      },
+      "accent-hover": {
+        "role": "primary",
+        "displayName": "Наведение",
+        "canonical": "#8adcd7",
+        "tonalRamp": [
+          "oklch(15% 0.0806 190.79)",
+          "oklch(26% 0.0806 190.79)",
+          "oklch(38% 0.0806 190.79)",
+          "oklch(49% 0.0806 190.79)",
+          "oklch(61% 0.0806 190.79)",
+          "oklch(72% 0.0806 190.79)",
+          "oklch(84% 0.0806 190.79)",
+          "oklch(95% 0.0806 190.79)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Тёмная надпись",
+        "canonical": "#102121",
+        "tonalRamp": [
+          "oklch(15% 0.0228 195.70)",
+          "oklch(26% 0.0228 195.70)",
+          "oklch(38% 0.0228 195.70)",
+          "oklch(49% 0.0228 195.70)",
+          "oklch(61% 0.0228 195.70)",
+          "oklch(72% 0.0228 195.70)",
+          "oklch(84% 0.0228 195.70)",
+          "oklch(95% 0.0228 195.70)"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Ошибки и удаление",
+        "canonical": "#f1a6b4",
+        "tonalRamp": [
+          "oklch(15% 0.0901 7.02)",
+          "oklch(26% 0.0901 7.02)",
+          "oklch(38% 0.0901 7.02)",
+          "oklch(49% 0.0901 7.02)",
+          "oklch(61% 0.0901 7.02)",
+          "oklch(72% 0.0901 7.02)",
+          "oklch(84% 0.0901 7.02)",
+          "oklch(95% 0.0901 7.02)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Тренировка",
+        "purpose": "Название тренировки на главном экране."
+      },
+      "headline": {
+        "displayName": "Упражнение",
+        "purpose": "Название текущего упражнения."
+      },
+      "title": {
+        "displayName": "Раздел",
+        "purpose": "Заголовок плана или точка возврата."
+      },
+      "body": {
+        "displayName": "Текст",
+        "purpose": "Пояснения и инструкции."
+      },
+      "label": {
+        "displayName": "Подпись",
+        "purpose": "Объём упражнения в плане."
+      },
+      "action": {
+        "displayName": "Действие",
+        "purpose": "Надпись главной кнопки."
+      },
+      "timer": {
+        "displayName": "Таймер",
+        "purpose": "Обратный отсчёт отдыха."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "button",
+        "value": "background-color 160ms ease, color 160ms ease",
+        "purpose": "Смена состояния кнопки."
+      },
+      {
+        "name": "plate-tone",
+        "value": "fill 250ms ease, stroke 250ms ease",
+        "purpose": "Выбор тренировки в цикле."
+      },
+      {
+        "name": "switch",
+        "value": "transform 160ms ease-out",
+        "purpose": "Перемещение переключателя."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "Отключение переходов и анимаций при prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-max",
+        "value": "359px"
+      },
+      {
+        "name": "intro-small-max",
+        "value": "375px"
+      },
+      {
+        "name": "record-stacked-max",
+        "value": "411px"
+      },
+      {
+        "name": "record-expanded",
+        "value": "500px"
+      },
+      {
+        "name": "chooser-centered",
+        "value": "600px"
+      },
+      {
+        "name": "overview-wide",
+        "value": "900px"
+      },
+      {
+        "name": "session-wide",
+        "value": "960px"
+      },
+      {
+        "name": "intro-large",
+        "value": "1080px"
+      }
+    ],
+    "focus": {
+      "outline": "2px solid var(--accent)",
+      "outlineOffset": "3px"
+    },
+    "backdrops": {
+      "chooser": "rgb(0 0 0 / 68%)",
+      "pref-confirm": "rgb(10 11 10 / .76)"
+    }
+  },
+  "components": [
+    {
+      "name": "Главная кнопка",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Запуск выбранной тренировки.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-primary\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 4.8Q6 3 7.6 4L20 11q1.7 1 0 2L7.6 20Q6 21 6 19.2z\" fill=\"currentColor\" stroke=\"none\"></path></svg>Начать тренировку</button>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 16px;font-weight:560;background:var(--field,#292e2e);border-radius:var(--radius,12px);width:100%;min-height:60px;font-size:1.125rem;font-weight:610;letter-spacing:-.022em;background:var(--accent,#6bcfcb);color:#102121}.ds-primary:active:not(:disabled){background:var(--accent-press,#50afad);opacity:1}@media(hover:hover){.ds-primary:hover:not(:disabled){background:#8adcd7}}"
+    },
+    {
+      "name": "Вспомогательная кнопка",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Отмена действия.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-ghost\">Отмена</button>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-ghost{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 16px;font-weight:560;background:var(--field,#292e2e);border-radius:var(--radius,12px);}@media(hover:hover){.ds-ghost:hover{background:#343a39}}"
+    },
+    {
+      "name": "Удаление",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Открывает подтверждение удаления.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-danger\">Удалить тренировку</button>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-danger{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 16px;font-weight:560;background:var(--field,#292e2e);border-radius:var(--radius,12px);width:100%;color:var(--danger,#f1a6b4)}.ds-danger:hover{cursor:pointer}"
+    },
+    {
+      "name": "Компактная кнопка",
+      "kind": "button",
+      "refersTo": "button-tiny",
+      "description": "Выбор разгрузки.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-tiny\">Только подходы</button>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-tiny{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 16px;font-weight:560;background:var(--field,#292e2e);border-radius:var(--radius,12px);font-size:.9375rem;min-height:44px;padding:0 12px}@media(hover:hover){.ds-tiny:hover{background:#343a39}}"
+    },
+    {
+      "name": "Числовой ввод",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Вес с десятичной запятой.",
+      "html": "<input class=\"ds-field\" aria-label=\"Вес, кг\" value=\"2,5\" inputmode=\"decimal\" enterkeyhint=\"done\" placeholder=\"—\">",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-field{font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;width:100%;box-sizing:border-box;min-height:48px;min-width:0;font-size:17px;font-variant-numeric:tabular-nums;padding:8px 16px;background:var(--field,#292e2e);color:var(--text,#f4f6f3);caret-color:var(--accent,#6bcfcb);border:0;border-radius:var(--radius,12px)}.ds-field::placeholder{color:var(--muted,#b2bcb9)}.ds-field:hover,.ds-field:active{cursor:text}.ds-field:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}"
+    },
+    {
+      "name": "Разделы",
+      "kind": "nav",
+      "refersTo": "tabbar",
+      "description": "Четыре вкладки внизу экрана телефона.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Разделы\"><button type=\"button\" class=\"ds-btn\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2 10v4m3-8v12m3-9v6m8-6v6m3-9v12m3-8v4M8 12h8\"></path></svg>Тренировка</button><button type=\"button\" class=\"ds-btn\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 20v-6m5 6V8m6 12V4m5 16v-9\" stroke-width=\"2.5\"></path></svg>Прогресс</button><button type=\"button\" class=\"ds-btn\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"></rect><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"></rect><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"></rect><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"></rect></svg>Каталог</button><button type=\"button\" class=\"ds-btn\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7h3m5 0h10M3 17h10m5 0h3\"></path><circle cx=\"8.5\" cy=\"7\" r=\"2.5\"></circle><circle cx=\"15.5\" cy=\"17\" r=\"2.5\"></circle></svg>Настройки</button></nav>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-tabs{display:grid;grid-template-columns:repeat(4,1fr);padding:0 6px;border-top:1px solid var(--line,#383e3d);background:var(--bg,#141717)}.ds-tabs .ds-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;color:var(--muted,#b2bcb9);min-height:var(--nav,68px);font-size:.75rem;font-weight:500}.ds-tabs svg{width:24px;height:24px}.ds-tabs [aria-current=page]{color:var(--accent,#6bcfcb)}@media(hover:hover){.ds-tabs .ds-btn:hover{color:var(--accent,#6bcfcb)}}"
+    },
+    {
+      "name": "Запас повторов",
+      "kind": "chip",
+      "refersTo": "rir",
+      "description": "Сколько повторов осталось в запасе.",
+      "html": "<div class=\"ds-rir\" role=\"group\" aria-label=\"Запас\"><button type=\"button\" class=\"ds-btn\" aria-pressed=\"false\">0</button><button type=\"button\" class=\"ds-btn\" aria-pressed=\"false\">1</button><button type=\"button\" class=\"ds-btn\" aria-pressed=\"true\">2</button><button type=\"button\" class=\"ds-btn\" aria-pressed=\"false\">3</button><button type=\"button\" class=\"ds-btn\" aria-pressed=\"false\">4+</button></div>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-rir{display:flex;gap:6px}.ds-rir .ds-btn{flex:1;background:var(--field,#292e2e);border-radius:9px;min-height:46px;font-size:1.0625rem;font-weight:540;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.ds-rir [aria-pressed=true]{background:var(--text,#f4f6f3);color:var(--bg,#141717);font-weight:650}@media(hover:hover){.ds-rir button:hover{background:#404847}.ds-rir [aria-pressed=true]:hover{background:#d1d6d5}}"
+    },
+    {
+      "name": "Суперсет",
+      "kind": "custom",
+      "refersTo": "entry",
+      "description": "Связанные упражнения с указателем текущего шага.",
+      "html": "<div class=\"ds-linked\"><button type=\"button\" class=\"ds-btn ds-entry\" aria-current=\"step\"><span class=\"ds-mark\">2a</span><span><strong>Жим в хаммере</strong><small><b>Сейчас · </b>3 × 12–15</small></span><span class=\"ds-load\">25 кг</span><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 6 L15 12 L9 18\"></path></svg></button><button type=\"button\" class=\"ds-btn ds-entry\"><span class=\"ds-mark\">2b</span><span><strong>Скручивания на фитболе с весом</strong><small>3 × 12–15</small></span><span class=\"ds-load\">10 кг</span><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 6 L15 12 L9 18\"></path></svg></button></div>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-btn{box-sizing:border-box;font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;border:0;background:transparent;padding:0;color:var(--text,#f4f6f3);cursor:pointer;touch-action:manipulation;transition:background-color .16s,color .16s}.ds-btn:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-btn:active:not(:disabled){opacity:.78}.ds-btn:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-btn{transition:none}}.ds-linked{border-block:1px solid var(--line,#383e3d)}.ds-entry{position:relative;display:grid;align-items:center;grid-template-columns:32px minmax(0,1fr) auto 16px;gap:11px;text-align:left;min-height:75px;width:100%;padding:14px 0;font-variant-numeric:tabular-nums}.ds-entry strong{display:block;font-size:1rem;letter-spacing:-.015em;font-weight:535;line-height:1.28;overflow-wrap:anywhere}.ds-entry small{display:block;margin-top:4px;font-size:.875rem;line-height:1.3;color:var(--muted,#b2bcb9)}.ds-mark{display:grid;place-items:center;min-height:32px;border-radius:50%;background:#292f2e;color:#e0e4e1;font-size:.875rem;letter-spacing:-.02em;font-weight:560;line-height:1.15}.ds-entry[aria-current=step] .ds-mark{background:var(--accent,#6bcfcb);color:var(--bg,#141717)}.ds-entry b{font-weight:600;color:var(--accent,#6bcfcb)}.ds-entry svg{color:var(--muted,#b2bcb9)}.ds-load{white-space:nowrap;font-size:.9375rem;font-weight:520;letter-spacing:-.015em}.ds-entry::after{content:\"\";position:absolute;left:15.5px;width:1px;background:#535c59}.ds-entry:first-child::after{top:calc(50% + 16px);bottom:0}.ds-entry:last-child::after{top:0;bottom:calc(50% + 16px)}@media(hover:hover){.ds-entry:hover strong{color:var(--accent,#6bcfcb)}}"
+    },
+    {
+      "name": "Итог упражнения",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Запись и рекомендация тренера.",
+      "html": "<article class=\"ds-review\"><h2>Сгибание запястья с упором</h2><p>9 кг · 15</p><span>Увеличиваем вес</span><label><input type=\"checkbox\">Техника стабильна во всех подходах</label></article>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-review{padding:22px 0;border-bottom:1px solid var(--line,#383e3d)}.ds-review h2{margin:0 0 8px;font-weight:600;font-size:1.125rem;line-height:1.25;letter-spacing:-.02em}.ds-review p{line-height:1.48;color:var(--muted,#b2bcb9);margin:8px 0}.ds-review span{font-size:.9375rem;font-weight:580;color:var(--accent,#6bcfcb)}.ds-review label{display:flex;align-items:center;gap:8px;min-height:48px;margin:6px 0}.ds-review input{flex:none;width:22px;height:22px;accent-color:var(--accent,#6bcfcb);margin:0 4px 0 0}.ds-review input:focus-visible{outline:2px solid var(--accent,#6bcfcb);outline-offset:3px}.ds-review label:hover,.ds-review input:active{cursor:pointer}"
+    },
+    {
+      "name": "Четыре диска",
+      "kind": "custom",
+      "refersTo": "plates",
+      "description": "Первое занятие в цикле из четырёх тренировок.",
+      "html": "<svg aria-hidden=\"true\" class=\"ds-plates\" viewBox=\"0 0 430 296\" fill=\"none\"><g transform=\"translate(215 148) rotate(-19)\"><g transform=\"translate(85 0)\"><g transform=\"skewY(18)\"><path class=\"ds-plate-tone\" d=\"M0 -108h19a71 108 0 0 1 0 216H0a71 108 0 0 1 0-216Z\" fill=\"#191c1c\" stroke=\"#878f8e\" stroke-width=\"1.4\"></path><path d=\"M14 -108a71 108 0 0 1 0 216\" stroke=\"#454c4b\"></path><ellipse class=\"ds-plate-tone\" rx=\"71\" ry=\"108\" fill=\"#272d2c\" stroke=\"#878f8e\" stroke-width=\"1.5\"></ellipse><ellipse rx=\"65\" ry=\"99\" stroke=\"#565f5e\" stroke-width=\"1.2\"></ellipse><ellipse rx=\"63.5\" ry=\"96.5\" stroke=\"#393e3e\"></ellipse><ellipse rx=\"30\" ry=\"45.6\" stroke=\"#565f5e\"></ellipse><ellipse rx=\"27\" ry=\"41\" stroke=\"#484e4d\"></ellipse><ellipse rx=\"15.8\" ry=\"24\" stroke=\"#878f8e\" stroke-width=\"2\" fill=\"#191c1c\"></ellipse><path d=\"M5 -22a16 24 0 0 1 0 44A16 24 0 0 1 5 -22Z\" fill=\"var(--bg,#141717)\"></path><g transform=\"scale(.657 1)\" stroke=\"#565f5e\" stroke-width=\"1.3\"><path transform=\"rotate(0)\" d=\"M0 -96v8\"></path><path transform=\"rotate(90)\" d=\"M0 -96v8\"></path><path transform=\"rotate(180)\" d=\"M0 -96v8\"></path><path transform=\"rotate(270)\" d=\"M0 -96v8\"></path></g></g></g><g transform=\"translate(23 0)\"><g transform=\"skewY(18)\"><path class=\"ds-plate-tone\" d=\"M0 -108h19a71 108 0 0 1 0 216H0a71 108 0 0 1 0-216Z\" fill=\"#191c1c\" stroke=\"#878f8e\" stroke-width=\"1.4\"></path><path d=\"M14 -108a71 108 0 0 1 0 216\" stroke=\"#454c4b\"></path><ellipse class=\"ds-plate-tone\" rx=\"71\" ry=\"108\" fill=\"#272d2c\" stroke=\"#878f8e\" stroke-width=\"1.5\"></ellipse><ellipse rx=\"65\" ry=\"99\" stroke=\"#565f5e\" stroke-width=\"1.2\"></ellipse><ellipse rx=\"63.5\" ry=\"96.5\" stroke=\"#393e3e\"></ellipse><ellipse rx=\"30\" ry=\"45.6\" stroke=\"#565f5e\"></ellipse><ellipse rx=\"27\" ry=\"41\" stroke=\"#484e4d\"></ellipse><ellipse rx=\"15.8\" ry=\"24\" stroke=\"#878f8e\" stroke-width=\"2\" fill=\"#191c1c\"></ellipse><path d=\"M5 -22a16 24 0 0 1 0 44A16 24 0 0 1 5 -22Z\" fill=\"var(--bg,#141717)\"></path><g transform=\"scale(.657 1)\" stroke=\"#565f5e\" stroke-width=\"1.3\"><path transform=\"rotate(0)\" d=\"M0 -96v8\"></path><path transform=\"rotate(90)\" d=\"M0 -96v8\"></path><path transform=\"rotate(180)\" d=\"M0 -96v8\"></path><path transform=\"rotate(270)\" d=\"M0 -96v8\"></path></g></g></g><g transform=\"translate(-39 0)\"><g transform=\"skewY(18)\"><path class=\"ds-plate-tone\" d=\"M0 -108h19a71 108 0 0 1 0 216H0a71 108 0 0 1 0-216Z\" fill=\"#191c1c\" stroke=\"#878f8e\" stroke-width=\"1.4\"></path><path d=\"M14 -108a71 108 0 0 1 0 216\" stroke=\"#454c4b\"></path><ellipse class=\"ds-plate-tone\" rx=\"71\" ry=\"108\" fill=\"#272d2c\" stroke=\"#878f8e\" stroke-width=\"1.5\"></ellipse><ellipse rx=\"65\" ry=\"99\" stroke=\"#565f5e\" stroke-width=\"1.2\"></ellipse><ellipse rx=\"63.5\" ry=\"96.5\" stroke=\"#393e3e\"></ellipse><ellipse rx=\"30\" ry=\"45.6\" stroke=\"#565f5e\"></ellipse><ellipse rx=\"27\" ry=\"41\" stroke=\"#484e4d\"></ellipse><ellipse rx=\"15.8\" ry=\"24\" stroke=\"#878f8e\" stroke-width=\"2\" fill=\"#191c1c\"></ellipse><path d=\"M5 -22a16 24 0 0 1 0 44A16 24 0 0 1 5 -22Z\" fill=\"var(--bg,#141717)\"></path><g transform=\"scale(.657 1)\" stroke=\"#565f5e\" stroke-width=\"1.3\"><path transform=\"rotate(0)\" d=\"M0 -96v8\"></path><path transform=\"rotate(90)\" d=\"M0 -96v8\"></path><path transform=\"rotate(180)\" d=\"M0 -96v8\"></path><path transform=\"rotate(270)\" d=\"M0 -96v8\"></path></g></g></g><g transform=\"translate(-101 0)\"><g transform=\"skewY(18)\"><path class=\"ds-plate-tone\" d=\"M0 -108h19a71 108 0 0 1 0 216H0a71 108 0 0 1 0-216Z\" fill=\"#306c6c\" stroke=\"#a2e6e0\" stroke-width=\"1.4\"></path><path d=\"M14 -108a71 108 0 0 1 0 216\" stroke=\"#509b98\"></path><ellipse class=\"ds-plate-tone\" rx=\"71\" ry=\"108\" fill=\"var(--accent,#6bcfcb)\" stroke=\"#a2e6e0\" stroke-width=\"1.5\"></ellipse><ellipse rx=\"65\" ry=\"99\" stroke=\"#2f7675\" stroke-width=\"1.2\"></ellipse><ellipse rx=\"63.5\" ry=\"96.5\" stroke=\"#92dfd9\"></ellipse><ellipse rx=\"30\" ry=\"45.6\" stroke=\"#2f7675\"></ellipse><ellipse rx=\"27\" ry=\"41\" stroke=\"#92dfd9\"></ellipse><ellipse rx=\"15.8\" ry=\"24\" stroke=\"#a2e6e0\" stroke-width=\"2\" fill=\"#306c6c\"></ellipse><path d=\"M5 -22a16 24 0 0 1 0 44A16 24 0 0 1 5 -22Z\" fill=\"var(--bg,#141717)\"></path><g transform=\"scale(.657 1)\" stroke=\"#2f7675\" stroke-width=\"1.3\"><path transform=\"rotate(0)\" d=\"M0 -96v8\"></path><path transform=\"rotate(90)\" d=\"M0 -96v8\"></path><path transform=\"rotate(180)\" d=\"M0 -96v8\"></path><path transform=\"rotate(270)\" d=\"M0 -96v8\"></path></g></g></g></g></svg>",
+      "css": ":host{display:block;background:var(--bg,#141717);color:var(--text,#f4f6f3);font-family:\"Golos Text\",-apple-system,BlinkMacSystemFont,sans-serif;font-size:1rem;line-height:1.42;letter-spacing:-.01em;}.ds-plates{display:block;width:100%;max-width:360px;height:clamp(158px,25svh,246px);margin:14px auto 12px}.ds-plate-tone{transition:fill .25s,stroke .25s}@media(prefers-reduced-motion:reduce){.ds-plate-tone{transition:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Четыре диска",
+    "overview": "Четыре диска штанги стоят по диагонали. По бирюзовому диску видно место тренировки в цикле. Геометрия Баухауса повторяется в круглых номерах, тонких линиях суперсетов и прямоугольниках шкалы подходов.\n\nПосле перерыва человеку нужно быстро вспомнить, где он остановился. Вместо дисков в начатой тренировке появляются название упражнения, номер подхода и шкала прогресса. Кнопка продолжения остаётся на месте.",
+    "keyCharacteristics": [
+      "На экране записи виден один подход и подсказка о следующем.",
+      "Табличные цифры удерживают вес и время на одной оси.",
+      "У текущего упражнения есть бирюзовая метка и подпись «Сейчас»."
+    ],
+    "rules": [],
+    "dos": [
+      "Do Сохраняйте связь между номерами 1a и 1b при переносе длинного названия.",
+      "Do Показывайте левую и правую стороны отдельно и подписывайте разницу.",
+      "Do Отключайте переходы при включённом режиме уменьшения движения."
+    ],
+    "donts": [
+      "Don't Не уменьшайте шрифт в полях ввода ниже 16 px.",
+      "Don't Не заменяйте текст текущего шага одним цветом.",
+      "Don't Не закрывайте последний пункт плана закреплённой кнопкой."
+    ]
+  }
+}

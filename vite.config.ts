@@ -19,8 +19,8 @@ export default defineConfig({
         dir: "ltr",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#121214",
-        theme_color: "#121214",
+        background_color: "#141717",
+        theme_color: "#141717",
         start_url: "/dnevnik-trenirovok/",
         scope: "/dnevnik-trenirovok/",
         icons: [
@@ -29,7 +29,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,ttf,png,ico,webmanifest}"],
         globIgnores: ["**/node_modules/**/*", "sw.js", "workbox-*.js", "**/media/**"],
         navigateFallback: `${base}index.html`,
         navigateFallbackDenylist: [/\/media\//],

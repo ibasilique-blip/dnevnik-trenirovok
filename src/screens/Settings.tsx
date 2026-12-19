@@ -1,16 +1,30 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import { parseBackup, toBackup } from "../logic";
+import { IconChevron } from "../icons";
 import type { BackupFile } from "../types";
+import "./extras.css";
+
+type Change = { type: "restore"; backup: BackupFile; filename: string } | { type: "reset" };
 
 export function SettingsScreen() {
   const diary = useDiary();
   const nav = useNav();
   const program = diary.program!;
   const [error, setError] = useState("");
-  const [pending, setPending] = useState<BackupFile | null>(null);
-  const [resetArmed, setResetArmed] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [reading, setReading] = useState(false);
+  const [change, setChange] = useState<Change | null>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const supportsVibration = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+  const seconds = program.restSeconds;
+
+  useEffect(() => {
+    if (change) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [change]);
 
   function exportFile() {
     const blob = new Blob([JSON.stringify(toBackup(program, diary.sessions), null, 2)], { type: "application/json" });
@@ -18,124 +32,121 @@ export function SettingsScreen() {
     const link = document.createElement("a");
     link.href = url;
     link.download = `dnevnik-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
     link.click();
-    URL.revokeObjectURL(url);
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  async function inspect(file: File) {
+    setError("");
+    setNotice("");
+    setReading(true);
+    try {
+      const parsed = parseBackup(JSON.parse(await file.text()));
+      if (!parsed.ok) return setError(parsed.error);
+      const { program: plan, sessions } = parsed.data;
+      if (!plan.workouts.length || !Array.isArray(plan.library) ||
+          plan.workouts.some(w => w.slots.some(s => !s || typeof s.name !== "string" || !Number.isInteger(s.sets) || s.sets < 1)) ||
+          sessions.some(s => !Array.isArray(s.exercises) || !Array.isArray(s.queue))) {
+        return setError("Копия неполная. Выберите другой файл дневника.");
+      }
+      setChange({ type: "restore", backup: parsed.data, filename: file.name });
+    } catch {
+      setError("Не удалось прочитать копию. Выберите файл JSON из дневника.");
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function apply() {
+    if (!change) return;
+    if (change.type === "restore") {
+      diary.importBackup(change.backup);
+      setNotice("Дневник восстановлен из копии.");
+    } else {
+      diary.resetPlan();
+      setNotice("Исходный план восстановлен.");
+    }
+    setChange(null);
+    setError("");
   }
 
   return (
-    <div>
-      <h1 className="display">Ещё</h1>
-      <label className="lbl">Отдых</label>
-      <div className="weight-row">
-        <button type="button" className="round" aria-label="Меньше" onClick={() => diary.patchProgram((p) => ({ ...p, restSeconds: Math.max(15, p.restSeconds - 15) }))}>
-          −
-        </button>
-        <div className="field field-lg" style={{ display: "grid", placeItems: "center" }}>
-          {program.restSeconds} с
-        </div>
-        <button type="button" className="round" aria-label="Больше" onClick={() => diary.patchProgram((p) => ({ ...p, restSeconds: p.restSeconds + 15 }))}>
-          +
-        </button>
+    <div className="preferences">
+      <h1 className="display">Настройки</h1>
+      <h2 className="section-title" id="rest-title">Отдых между подходами</h2>
+      <div className="time-setting" role="group" aria-labelledby="rest-title">
+        <button type="button" className="btn-ghost" aria-label="Уменьшить отдых на 15 секунд" disabled={seconds <= 15}
+          onClick={() => diary.patchProgram(p => ({ ...p, restSeconds: Math.max(15, p.restSeconds - 15) }))}>−15 с</button>
+        <output aria-label="Длительность отдыха">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</output>
+        <button type="button" className="btn-ghost" aria-label="Увеличить отдых на 15 секунд"
+          onClick={() => diary.patchProgram(p => ({ ...p, restSeconds: p.restSeconds + 15 }))}>+15 с</button>
       </div>
-      <label className="check">
-        <input type="checkbox" checked={program.sound} onChange={() => diary.patchProgram((p) => ({ ...p, sound: !p.sound }))} />
-        Звук
+      <label className="pref-control">
+        Звук таймера
+        <input type="checkbox" role="switch" checked={program.sound}
+          onChange={() => diary.patchProgram(p => ({ ...p, sound: !p.sound }))} />
       </label>
-      <label className="check">
-        <input type="checkbox" checked={program.vibrate} onChange={() => diary.patchProgram((p) => ({ ...p, vibrate: !p.vibrate }))} />
-        Вибрация
+      <label className="pref-control">
+        <span>Вибрация{!supportsVibration && <small>Недоступна в этом браузере</small>}</span>
+        <input type="checkbox" role="switch" disabled={!supportsVibration} checked={supportsVibration && program.vibrate}
+          onChange={() => diary.patchProgram(p => ({ ...p, vibrate: !p.vibrate }))} />
       </label>
+
+      <h2 className="section-title">Данные дневника</h2>
+      <p className="hint">Записи хранятся в этом браузере. Для переноса на другое устройство скачайте копию.</p>
       <button type="button" className="row-btn" onClick={() => nav.push({ name: "history" })}>
-        <span>
-          <strong>История</strong>
-          <small>{diary.sessions.filter((s) => s.status === "done").length}</small>
-        </span>
+        <span>История тренировок</span>
+        <span className="pref-total">{diary.sessions.filter(s => s.status === "done").length}<IconChevron width={18} height={18} /></span>
       </button>
-      <label className="row-btn">
-        <span>
-          <strong>Загрузить</strong>
-        </span>
-        <input
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={async (event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            try {
-              const parsed = parseBackup(JSON.parse(await file.text()));
-              if (!parsed.ok) setError(parsed.error);
-              else {
-                setError("");
-                setPending(parsed.data);
-              }
-            } catch {
-              setError("Не получилось прочитать файл.");
-            }
-          }}
-        />
-      </label>
-      {error && <p className="error">{error}</p>}
-      {pending && (
-        <div className="banner">
-          <strong>Заменить данные на телефоне?</strong>
-          <p className="hint">Текущая программа и история будут стёрты и заменены файлом.</p>
-          <div className="row">
-            <button
-              type="button"
-              className="btn-tiny"
-              onClick={() => {
-                diary.importBackup(pending);
-                setPending(null);
-              }}
-            >
-              Заменить
-            </button>
-            <button type="button" className="btn-tiny" onClick={() => setPending(null)}>
-              Отмена
-            </button>
-          </div>
-        </div>
-      )}
-      {!resetArmed ? (
-        <button type="button" className="row-btn" onClick={() => setResetArmed(true)}>
-          <span>
-            <strong>Вернуть план</strong>
-          </span>
-        </button>
-      ) : (
-        <div className="banner">
-          <strong>Вернуть исходные веса и упражнения?</strong>
-          <p className="hint">История подходов останется. Упражнения, которые вы добавили сами, пропадут из списка. Заметки и ссылки на видео сохранятся.</p>
-          <div className="row">
-            <button
-              type="button"
-              className="btn-tiny"
-              onClick={() => {
-                diary.resetPlan();
-                setResetArmed(false);
-              }}
-            >
-              Вернуть
-            </button>
-            <button type="button" className="btn-tiny" onClick={() => setResetArmed(false)}>
-              Отмена
-            </button>
-          </div>
-        </div>
-      )}
+      <input ref={upload} type="file" accept="application/json,.json" hidden
+        onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void inspect(file);
+        }} />
+      <button type="button" className="row-btn" disabled={reading} onClick={() => upload.current?.click()}>
+        <span>{reading ? "Проверяем файл…" : "Восстановить из копии"}</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 19v-7a2 2 0 0 1 2-2h4l2-3h8a2 2 0 0 1 2 2v10zM3 16V6a2 2 0 0 1 2-2h4l3 3" />
+        </svg>
+      </button>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="button" className="row-btn" onClick={() => setChange({ type: "reset" })}>
+        <span>Вернуть исходный план</span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 4v6h6M4 10a8 8 0 1 1 1.3 7" />
+        </svg>
+      </button>
+      {notice && <p role="status" className="hint">{notice}</p>}
       <details className="fold">
-        <summary>На экран</summary>
+        <summary>Как добавить на экран «Домой»</summary>
         <div className="body">
-          <p className="hint">Safari: «Поделиться», затем «На экран Домой». Откройте «Дневник» один раз в сети.</p>
+          <p className="hint">В Safari нажмите «Поделиться» и выберите «На экран „Домой“». В первый раз откройте дневник с подключением к интернету.</p>
         </div>
       </details>
       <div className="dock over-tabs">
-        <button type="button" className="btn-primary" onClick={exportFile}>
-          Скачать копию
-        </button>
+        <button type="button" className="btn-primary" onClick={exportFile}>Скачать копию</button>
       </div>
+
+      <dialog ref={dialog} className="pref-confirm" aria-labelledby="pref-question" aria-describedby="pref-warning"
+        onCancel={() => setChange(null)}>
+        {change && <>
+          <h2 id="pref-question">{change.type === "restore" ? "Заменить данные дневника?" : "Вернуть исходный план?"}</h2>
+          {change.type === "restore" && <p className="hint">{change.filename}<br />
+            Завершено тренировок в копии · {change.backup.sessions.filter(s => s.status === "done").length}</p>}
+          <p id="pref-warning">{change.type === "restore"
+            ? "Файл заменит программу, настройки и всю историю на этом устройстве." + (diary.active ? " Текущая тренировка тоже будет заменена." : "")
+            : "Веса и упражнения вернутся к исходным. Добавленные упражнения исчезнут из плана. История и заметки к исходным упражнениям сохранятся."}</p>
+          <div className="row">
+            <button type="button" className="btn-ghost" onClick={() => setChange(null)}>Отмена</button>
+            <button type="button" className="btn-danger" onClick={apply}>
+              {change.type === "restore" ? "Заменить данные" : "Вернуть план"}
+            </button>
+          </div>
+        </>}
+      </dialog>
     </div>
   );
 }

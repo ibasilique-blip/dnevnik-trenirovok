@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { useRestAlert } from "./rest";
 import { useDiary } from "./store";
 import { NavProvider, type Route } from "./nav";
-import { IconChart, IconHome, IconMore, IconCatalog } from "./icons";
+import { IconLift, IconPlot, IconTune, IconBook, Mark, IconHistory } from "./icons";
 import { HomeScreen } from "./screens/Home";
 import { WorkoutScreen } from "./screens/Workout";
 import { DetailScreen } from "./screens/Detail";
@@ -17,14 +18,23 @@ const TABS: Route["name"][] = ["home", "progress", "library", "settings"];
 
 export function App() {
   const diary = useDiary();
+  useRestAlert(diary.active?.restUntil,diary.program);
   const [stack, setStack] = useState<Route[]>([{ name: "home" }]);
   const route = stack[stack.length - 1] ?? { name: "home" as const };
+  const positions = useRef(new WeakMap<Route, number>());
+  const remember = () => positions.current.set(route, window.scrollY);
   const nav = {
     route,
-    push: (next: Route) => setStack((cur) => [...cur, next]),
-    pop: () => setStack((cur) => (cur.length > 1 ? cur.slice(0, -1) : cur)),
+    push: (next: Route) => { remember(); setStack((cur) => [...cur, next]); },
+    pop: () => setStack((cur) => cur.length > 1 ? cur.slice(0, -1) : [{name:"home"}]),
     go: (next: Route) => setStack([next]),
   };
+  useLayoutEffect(() => {
+    const main = document.querySelector<HTMLElement>("main");
+    if (!main) return;
+    main.focus({ preventScroll: true });
+    window.scrollTo(0, positions.current.get(route) ?? 0);
+  }, [route, diary.ready]);
   if (!diary.ready || !diary.program) {
     return (
       <div className="splash">
@@ -32,17 +42,32 @@ export function App() {
       </div>
     );
   }
-  const tabbed = TABS.includes(route.name);
+  const tabbed = TABS.includes(route.name) && !(route.name === "library" && route.workoutId);
+  const sections = [
+    ["home", "Тренировка", IconLift],
+    ["progress", "Прогресс", IconPlot],
+    ["library", "Каталог", IconBook],
+    ["settings", "Настройки", IconTune],
+  ] as const;
   const docked = route.name === "workout" || route.name === "libraryDetail" || route.name === "session";
   const thumb = route.name === "home" || route.name === "settings";
   const mainClass = tabbed ? (thumb ? "main tabbed has-dock" : "main tabbed") : docked ? "main docked" : "main plain";
   return (
     <NavProvider value={nav}>
-      <div className="shell">
-        <main className={mainClass}>
+      <div className={"shell route-" + route.name}>
+        {tabbed && <header className="mast">
+          <div className="brand"><Mark/>Дневник</div>
+          <nav className="tabbar" aria-label="Разделы">
+            {sections.map(([name, title, Graphic]) => <button key={name} type="button"
+              aria-current={route.name === name ? "page" : undefined} className={route.name === name ? "on" : ""}
+              onClick={() => nav.go({name})}><Graphic/>{title}</button>)}
+          </nav>
+          <button type="button" className="past" onClick={() => nav.push({name:"history"})}><IconHistory width={20} height={20}/>История</button>
+        </header>}
+        <main className={mainClass} tabIndex={-1}>
           {route.name === "home" && <HomeScreen />}
           {route.name === "workout" && <WorkoutScreen workoutId={route.workoutId} />}
-          {route.name === "detail" && <DetailScreen workoutId={route.workoutId} slotId={route.slotId} />}
+          {route.name === "detail" && <DetailScreen workoutId={route.workoutId} slotId={route.slotId}/>}
           {route.name === "edit" && <EditorScreen workoutId={route.workoutId} />}
           {route.name === "slot" && <SlotEditor workoutId={route.workoutId} slotId={route.slotId} />}
           {route.name === "session" && <SessionScreen />}
@@ -57,26 +82,6 @@ export function App() {
           )}
           {route.name === "settings" && <SettingsScreen />}
         </main>
-        {tabbed && (
-          <nav className="tabbar" aria-label="Разделы">
-            <button type="button" className={route.name === "home" ? "on" : ""} onClick={() => nav.go({ name: "home" })}>
-              <IconHome />
-              Главная
-            </button>
-            <button type="button" className={route.name === "progress" ? "on" : ""} onClick={() => nav.go({ name: "progress" })}>
-              <IconChart />
-              Прогресс
-            </button>
-            <button type="button" className={route.name === "library" ? "on" : ""} onClick={() => nav.go({ name: "library" })}>
-              <IconCatalog />
-              Каталог
-            </button>
-            <button type="button" className={route.name === "settings" ? "on" : ""} onClick={() => nav.go({ name: "settings" })}>
-              <IconMore />
-              Ещё
-            </button>
-          </nav>
-        )}
       </div>
     </NavProvider>
   );

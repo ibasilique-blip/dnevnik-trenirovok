@@ -1,357 +1,269 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { useDiary } from "../store";
 import { useNav } from "../nav";
 import type { ExerciseLog, LoggedSet, Session } from "../types";
-import { manualEntry, completeLog, decisionForSessionLog, findSlot, formatLogSummary, formatNum, formatRepRange, performanceSets, slotLabel } from "../logic";
-import { beep, holdScreen, releaseScreen, unlockAudio, vibrate } from "../feedback";
+import { manualEntry, completeLog, decisionForSessionLog, findSlot, formatNum, performanceSets, slotLabel } from "../logic";
+import { holdScreen, releaseScreen, unlockAudio, vibrate } from "../feedback";
 import { DecimalInput, RirPicker, Tag, TopBar } from "../parts";
+import { atStep, briefName, kg, prescription, recorded, setProblem, timerText } from "../orientation";
+import { summary } from "./History";
+import { IconCheck, IconChevron, IconHistory, IconBook } from "../icons";
 
 export function SessionScreen() {
   const diary = useDiary();
-  const nav = useNav();
   const session = diary.active;
-  const program = diary.program;
-  const [now, setNow] = useState(Date.now());
-  const [error, setError] = useState("");
-  const [more, setMore] = useState(false);
-  const beeped = useRef<number | null>(null);
-
+  const nav = useNav();
+  const [more, showMore] = useState(false);
+  const [warn, warnUser] = useState(false);
+  const [now, tick] = useState(Date.now);
+  const rest = session?.restUntil;
+  const program = diary.program!;
   useEffect(() => {
     void holdScreen();
-    const onVis = () => {
-      if (document.visibilityState === "visible") void holdScreen();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => {
-      document.removeEventListener("visibilitychange", onVis);
-      window.clearInterval(id);
-      releaseScreen();
-    };
+    const wake = () => {if (document.visibilityState === "visible") {void holdScreen(); tick(Date.now());}};
+    document.addEventListener("visibilitychange", wake);
+    return () => {document.removeEventListener("visibilitychange",wake);releaseScreen()};
   }, []);
-
   useEffect(() => {
-    if (!session?.restUntil || !program) return;
-    if (now < session.restUntil) return;
-    if (beeped.current === session.restUntil) return;
-    beeped.current = session.restUntil;
-    if (program.sound) beep();
-    if (program.vibrate) vibrate();
-  }, [now, session?.restUntil, program]);
-
-  if (!session || !program) {
-    return (
-      <div>
-        <TopBar title="Тренировка" onBack={() => nav.pop()} />
-        <p className="empty">Нет тренировки.</p>
-      </div>
-    );
-  }
-  if (session.reviewing) return <Review session={session} />;
-
-  const step = session.queue[session.cursor];
-  if (!step) {
-    return (
-      <div>
-        <TopBar title={session.workoutName} onBack={() => nav.pop()} />
-        <p className="empty">Нет подходов.</p>
-        <div className="dock">
-          <button type="button" className="btn-primary" onClick={() => diary.patchActive((s) => ({ ...s, reviewing: true }))}>
-            Завершить
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const log = session.exercises.find((e) => e.slotId === step.slotId);
-  if (!log) return null;
-  const set = log.sets[step.setIndex];
+    if (!rest) return;
+    const refresh = () => tick(Date.now());
+    refresh();
+    const id = window.setInterval(refresh, 500);
+    return () => window.clearInterval(id);
+  }, [rest]);
+  useLayoutEffect(() => {
+    window.scrollTo(0,0);
+    warnUser(false);
+  }, [session?.cursor,session?.reviewing,more,!!rest]);
+  if (!session) return <TopBar title="Нет активной тренировки" onBack={nav.pop}/>;
+  if (session.reviewing) return <Review session={session}/>;
+  const item = atStep(session);
+  if (!item) return <><TopBar title={session.workoutName} onBack={()=>nav.go({name:"home"})}/>
+    <p className="empty">Не удалось найти подход. Вернитесь к плану тренировки.</p></>;
+  const {log, set, step, index} = item;
   const slot = findSlot(program, log.slotId)?.slot;
-  const resting = session.restUntil != null;
-  const left = session.restUntil ? Math.max(0, session.restUntil - now) : 0;
-  const nextStep = session.queue[session.cursor];
-  const nextLog = nextStep ? session.exercises.find((e) => e.slotId === nextStep.slotId) : undefined;
-  const mark = slotLabel(log);
-  const setLine = mark && mark !== "•" ? `${mark} · ${step.setIndex + 1} из ${log.sets.length}` : `${step.setIndex + 1} из ${log.sets.length}`;
-
-  const lastSame = [...diary.sessions]
-    .filter((s) => s.status === "done")
-    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
-    .map((s) => s.exercises.find((e) => e.slotId === log.slotId))
-    .find((e) => e && (manualEntry(e.contentKey) ? formatLogSummary(e) : performanceSets(e).length));
-
-  function patchSet(recipe: (current: LoggedSet) => LoggedSet) {
-    diary.patchActive((s) => ({
-      ...s,
-      exercises: s.exercises.map((e) =>
-        e.slotId !== log!.slotId
-          ? e
-          : { ...e, techniqueStable: false, sets: e.sets.map((item, index) => (index === step.setIndex ? recipe(item) : item)) },
-      ),
-    }));
-  }
-
-  function valid(): string {
-    if (!set) return "Нет подхода";
-    if (log!.loadMode === "weight" || log!.loadMode === "assisted") {
-      if (set.weight == null) return log!.loadMode === "assisted" ? "Укажите помощь." : "Укажите вес.";
-    }
-    if (log!.unilateral) {
-      if (set.left.reps == null || set.right.reps == null) return "Нужны обе стороны.";
-      if (!manualEntry(log!.contentKey) && (set.left.rir == null || set.right.rir == null)) return "Нужен запас обеих сторон.";
-    } else {
-      if (set.reps == null) return log!.loadMode === "time" ? "Укажите секунды." : "Укажите повторы.";
-      if (!manualEntry(log!.contentKey) && set.rir == null) return "Нужен запас.";
-    }
-    return "";
-  }
-
-  function complete() {
-    const problem = valid();
+  const prev = atStep(session,session.cursor-1);
+  const next = atStep(session,session.cursor+1);
+  const problem = setProblem(log,set);
+  const variant = log.name.slice(briefName(log.name).length).trim().replace(/^\(|\)$/g,"");
+  const manual = manualEntry(log.contentKey);
+  const time = log.loadMode === "time";
+  const weightLabel = log.loadMode === "assisted" ? "Помощь" : "Вес";
+  const pending = session.queue.length - session.cursor;
+  const last = pending === 1;
+  const ordinal = slotLabel(log);
+  const showWeight = log.loadMode === "weight" || log.loadMode === "assisted" || (log.loadMode === "bodyweight" && log.plannedWeight != null);
+  const lastSet = diary.sessions.filter(s=>s.status==="done").sort((a,b)=>(b.finishedAt??0)-(a.finishedAt??0))
+    .map(s=>s.exercises.find(l=>l.slotId===log.slotId && l.contentKey===log.contentKey && l.loadMode===log.loadMode && l.unilateral===log.unilateral))
+    .map(l=>l?.sets[step.setIndex]).find(s=>s && !setProblem(log,s));
+  const goHome = () => nav.go({name:"home"});
+  const detail = () => nav.push({name:"detail",workoutId:session.workoutId,slotId:log.slotId});
+  const patch = (change:Partial<ExerciseLog>) => diary.patchActive(s=>({...s,exercises:s.exercises.map(e=>e.slotId===log.slotId ? {...e,...change} : e)}));
+  const patchSet = (recipe: (set: LoggedSet) => LoggedSet) => diary.patchActive(s=>({...s,
+    exercises:s.exercises.map(e=>e.slotId!==log.slotId ? e : {...e,techniqueStable:false,
+      sets:e.sets.map((v,i)=>i===step.setIndex ? recipe(v) : v)})}));
+  const adjust = (seconds:number) => diary.patchActive(s=>({...s,restUntil:Math.max(Date.now(),Math.max(s.restUntil??0,Date.now())+seconds*1000)}));
+  const previous = () => {
+    showMore(false);
+    diary.patchActive(s=>({...s,cursor:Math.max(0,s.cursor-1),restUntil:null}));
+  };
+  const complete = () => {
     if (problem) {
-      setError(problem);
+      warnUser(true);
+      const missing = Array.from(document.querySelectorAll<HTMLElement>(".record .set-row")).find(row => {
+        const field = row.querySelector("input");
+        if (!field) return !row.querySelector('[aria-pressed="true"]');
+        return !field.value || (row.closest(".side, .set-fields") && !Number.isInteger(Number(field.value.replace(",", "."))));
+      });
+      if (missing && (missing.getBoundingClientRect().bottom>window.innerHeight-150 || missing.getBoundingClientRect().top<0))
+        missing.scrollIntoView({block:"center"});
       return;
     }
-    unlockAudio();
-    const last = session!.cursor >= session!.queue.length - 1;
-    diary.patchActive((s) => ({
-      ...s,
-      cursor: last ? s.cursor : s.cursor + 1,
-      reviewing: last,
-      restUntil: last ? null : Date.now() + program!.restSeconds * 1000,
+    if (program.sound) unlockAudio();
+    const end = Date.now()+program.restSeconds*1000;
+    tick(Date.now());
+    diary.patchActive(s=> s.cursor!==session.cursor || s.restUntil!=null ? s : ({
+      ...s, cursor:last?s.cursor:s.cursor+1, reviewing:last, restUntil:last?null:end,
     }));
-    setError("");
-    setMore(false);
-    if (program!.vibrate) vibrate(20);
-  }
+    if (program.vibrate) vibrate(20);
+  };
 
-  function targetLine(): string {
-    if (log!.loadMode === "assisted") return `помощь ${formatNum(log!.plannedWeight)} · ${formatRepRange(log!)}`;
-    if (log!.loadMode === "bodyweight" && log!.plannedWeight == null) return `свой вес · ${formatRepRange(log!)}`;
-    if (log!.loadMode === "time") return formatRepRange(log!);
-    return `${formatNum(log!.plannedWeight)} кг · ${formatRepRange(log!)}`;
-  }
+  if (more) return <section className="more-set">
+    <TopBar title={session.workoutName} onBack={()=>showMore(false)}/>
+    <h2>{briefName(log.name)}</h2>
+    {slot && <button type="button" className="row-btn" onClick={detail}>Техника и план<IconChevron/></button>}
+    <label htmlFor="set-note" className="lbl">Заметка об упражнении</label>
+    <textarea id="set-note" className="area" value={log.note} onChange={e=>patch({note:e.target.value})}/>
+    {slot?.needsVideo && <label className="check"><input type="checkbox" checked={log.videoDone} onChange={()=>{
+      patch({videoDone:!log.videoDone});diary.patchSlot(session.workoutId,log.slotId,{videoDone:!log.videoDone});
+    }}/>Видео для тренера снято</label>}
+    {prev && <button type="button" className="row-btn" onClick={previous}><span>Исправить прошлый подход<small>{briefName(prev.log.name)}</small></span><IconHistory/></button>}
+    <button type="button" className="row-btn" onClick={goHome}><span>Свернуть тренировку<small>Можно продолжить с этого подхода</small></span><IconChevron/></button>
+    <button type="button" className="row-btn" disabled={!recorded(session)}
+      onClick={()=>{showMore(false);diary.patchActive(s=>({...s,reviewing:true,restUntil:null}))}}>
+      <span>Завершить досрочно<small>{recorded(session) ? "Проверить записи перед сохранением" : "Пока нет заполненных подходов"}</small></span><IconChevron/></button>
+    <div className="dock"><button type="button" className="btn-primary" onClick={()=>showMore(false)}>Вернуться к подходу</button></div>
+  </section>;
 
-  const showWeight = log.loadMode === "weight" || log.loadMode === "assisted" || (log.loadMode === "bodyweight" && log.plannedWeight);
+  const head = <header className="flow-top">
+    <button type="button" className="minor" onClick={goHome} aria-label="Свернуть тренировку"><IconChevron width={22} height={22}/>{session.workoutName}</button>
+    <button type="button" className="minor" onClick={()=>showMore(true)}>Ещё</button>
+  </header>;
+  const track = <div className="track" role="progressbar" aria-label="Выполнено подходов" aria-valuemin={0} aria-valuenow={session.cursor} aria-valuemax={session.queue.length}>
+    {session.queue.map((_,i)=><i key={i} className={i<session.cursor?"passed":i===session.cursor?"now":""}/>)}
+  </div>;
+  const technique = slot && <button type="button" className="minor technique" onClick={detail}><IconBook width={17} height={17}/>Техника</button>;
+  if (rest != null) return <section className="flow rest-screen">
+    {head}{track}
+    <div className="timer-face">
+      <h1 aria-live="polite">{now < rest ? "Отдых" : "Время следующего подхода"}</h1>
+      <div role="timer" className="timer-num">{timerText(rest-now)}</div>
+      <div className="timer-options">
+        <button type="button" className="btn-ghost" disabled={now>=rest} onClick={()=>adjust(-15)}>−15 с</button>
+        <button type="button" className="btn-ghost" onClick={()=>adjust(30)}>+30 с</button>
+      </div>
+    </div>
+    <div className="after-rest">
+      <div className="upcoming">Далее · {ordinal} · Подход {step.setIndex+1} из {log.sets.length}</div>
+      <h2>{briefName(log.name)}</h2>
+      <div className="plan-line"><span>{prescription(log)}</span>{technique}</div>
+    </div>
+    <div className="dock">
+      {prev && <button type="button" className="minor correct" onClick={previous}><IconHistory width={17} height={17}/>Исправить прошлый подход</button>}
+      <button type="button" className="btn-primary" onClick={()=>diary.patchActive(s=>({...s,restUntil:null}))}>{now<rest?"Пропустить отдых":"К подходу"}</button>
+    </div>
+  </section>;
 
-  return (
-    <div>
-      {more ? (
-        <div>
-          <TopBar title="Ещё" onBack={() => setMore(false)} />
-          <button type="button" className="row-btn" onClick={() => nav.push({ name: "detail", workoutId: session.workoutId, slotId: log.slotId })}>
-            <span>
-              <strong>Техника</strong>
-            </span>
-          </button>
-          {lastSame && <p className="meta">{formatLogSummary(lastSame)}</p>}
-          <label className="lbl" htmlFor="ex-note">
-            Заметка
-          </label>
-          <textarea
-            id="ex-note"
-            className="area"
-            value={log.note}
-            onChange={(e) =>
-              diary.patchActive((s) => ({
-                ...s,
-                exercises: s.exercises.map((item) => (item.slotId === log.slotId ? { ...item, note: e.target.value } : item)),
-              }))
-            }
-          />
-          {slot?.needsVideo && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={log.videoDone}
-                onChange={() => {
-                  diary.patchActive((s) => ({
-                    ...s,
-                    exercises: s.exercises.map((item) => (item.slotId === log.slotId ? { ...item, videoDone: !item.videoDone } : item)),
-                  }));
-                  diary.patchSlot(session.workoutId, log.slotId, { videoDone: !log.videoDone });
-                }}
-              />
-              Видео снято
-            </label>
-          )}
-          <button type="button" className="text-btn" onClick={() => diary.patchActive((s) => ({ ...s, reviewing: true, restUntil: null }))}>
-            Завершить
-          </button>
-        </div>
-      ) : (
-        <div>
-          <TopBar
-            title={session.workoutName}
-            onBack={() => {
-              if (resting || session.cursor > 0) {
-                diary.patchActive((s) => ({ ...s, restUntil: null, cursor: Math.max(0, s.cursor - 1) }));
-                if (!resting && session.cursor === 0) nav.pop();
-                if (resting || session.cursor > 0) return;
-              }
-              nav.pop();
-            }}
-            action={
-              <button type="button" className="text-btn" onClick={() => setMore(true)}>
-                Ещё
-              </button>
-            }
-          />
-          <h1 className="session-name">{log.name}</h1>
-          <p className="set-line">{setLine}</p>
-          <p className="target">{targetLine()}</p>
-
+  return <section className="flow">
+    {head}{track}
+    <div className="position" aria-live="polite">
+      <span>{ordinal!=="•" && log.letter && <b>{ordinal} · </b>}Упражнение {index+1} из {session.exercises.length}</span>
+      <span>Подход {step.setIndex+1} из {log.sets.length}</span>
+    </div>
+    <div className="perform">
+      <div className="instructions">
+        <h1>{briefName(log.name)}</h1>
+        {variant && <p className="variation">{variant}</p>}
+        <div className="plan-line"><span>План · {prescription(log)}</span>{technique}</div>
+        {slot?.weightNote && <p className="variation">{slot.weightNote}</p>}
+        {lastSet && <p className="past-value">В прошлый раз · {lastSet.weight!=null?kg(lastSet.weight)+" × ":""}
+          {log.unilateral ? lastSet.left.reps+" слева, "+lastSet.right.reps+" справа" : lastSet.reps}{log.loadMode==="time"?" с":""}</p>}
+      </div>
+      <div className="record set-entry" key={session.cursor}>
           {showWeight && (
-            <>
-              <label className="lbl">{log.loadMode === "assisted" ? "Помощь" : "Вес"}</label>
-              <div className="weight-row">
-                <button
-                  type="button"
-                  className="round"
-                  aria-label="Вес меньше"
-                  onClick={() => patchSet((item) => ({ ...item, weight: Math.max(0, (item.weight ?? 0) - (log.increment || 1)) }))}
-                >
-                  −
-                </button>
-                <DecimalInput label="Вес" big value={set.weight} onValue={(n) => patchSet((item) => ({ ...item, weight: n }))} />
-                <button
-                  type="button"
-                  className="round"
-                  aria-label="Вес больше"
-                  onClick={() => patchSet((item) => ({ ...item, weight: (item.weight ?? 0) + (log.increment || 1) }))}
-                >
-                  +
-                </button>
-              </div>
-            </>
+            <SetNumber
+              caption={`${weightLabel}, кг`}
+              label={weightLabel}
+              value={set.weight}
+              step={log.increment || 1}
+              onChange={(n) => patchSet((item) => ({ ...item, weight: n }))}
+            />
           )}
 
           {log.unilateral ? (
-            <>
+            (["left", "right"] as const).map((side) => (
               <SideFields
-                title="Левая"
-                reps={set.left.reps}
-                rir={set.left.rir}
-                manual={manualEntry(log.contentKey)}
-                time={log.loadMode === "time"}
-                onReps={(n) => patchSet((item) => ({ ...item, left: { ...item.left, reps: n } }))}
-                onRir={(n) => patchSet((item) => ({ ...item, left: { ...item.left, rir: n } }))}
+                key={side}
+                onCopy={side === "right" && set.left.reps != null && Number.isInteger(set.left.reps)
+                  && (manual || set.left.rir != null) && set.right.reps == null && set.right.rir == null
+                  ? () => patchSet(item => ({ ...item, right: { reps: item.left.reps, rir: manual ? null : item.left.rir } }))
+                  : undefined}
+                title={side === "left" ? "Левая" : "Правая"}
+                reps={set[side].reps}
+                otherReps={set[side === "left" ? "right" : "left"].reps}
+                rir={set[side].rir}
+                manual={manual}
+                time={time}
+                onReps={(n) => patchSet((item) => ({ ...item, [side]: { ...item[side], reps: n } }))}
+                onRir={(n) => patchSet((item) => ({ ...item, [side]: { ...item[side], rir: n } }))}
               />
-              <SideFields
-                title="Правая"
-                reps={set.right.reps}
-                rir={set.right.rir}
-                manual={manualEntry(log.contentKey)}
-                time={log.loadMode === "time"}
-                onReps={(n) => patchSet((item) => ({ ...item, right: { ...item.right, reps: n } }))}
-                onRir={(n) => patchSet((item) => ({ ...item, right: { ...item.right, rir: n } }))}
-              />
-              {set.left.reps != null && set.right.reps != null && set.left.reps !== set.right.reps && (
-                <p className="target">
-                  {set.right.reps > set.left.reps ? `левая −${set.right.reps - set.left.reps}` : `правая −${set.left.reps - set.right.reps}`}
-                </p>
-              )}
-            </>
+            ))
           ) : (
-            <>
-              <label className="lbl">{log.loadMode === "time" ? "Секунды" : "Повторы"}</label>
-              <div className="weight-row">
-                <button type="button" className="round" aria-label="Меньше" onClick={() => patchSet((item) => ({ ...item, reps: Math.max(0, (item.reps ?? 0) - 1) }))}>
-                  −
-                </button>
-                <DecimalInput label={log.loadMode === "time" ? "Секунды" : "Повторы"} big value={set.reps} onValue={(n) => patchSet((item) => ({ ...item, reps: n }))} />
-                <button type="button" className="round" aria-label="Больше" onClick={() => patchSet((item) => ({ ...item, reps: (item.reps ?? 0) + 1 }))}>
-                  +
-                </button>
-              </div>
-              {!manualEntry(log.contentKey) && <>
-                <label className="lbl">Запас</label>
-                <RirPicker value={set.rir} onChange={(n) => patchSet((item) => ({ ...item, rir: n }))} />
-              </>}
-            </>
+            <SideFields
+              reps={set.reps}
+              rir={set.rir}
+              manual={manual}
+              time={time}
+              onReps={(n) => patchSet((item) => ({ ...item, reps: n }))}
+              onRir={(n) => patchSet((item) => ({ ...item, rir: n }))}
+            />
           )}
+        {!manual && !time && <details className="rir-help"><summary>Как оценить запас?</summary>
+          <p>Сколько повторов ещё получилось бы сделать с той же техникой? Если ни одного, выберите 0. Если четыре или больше, выберите 4+.</p></details>}
+      </div>
+    </div>
+    <div className="dock">
+      {warn && problem ? <p className="error" role="alert">{problem}</p> :
+        <p className="next-step">{next ? <>Далее <span>· {slotLabel(next.log)} {briefName(next.log.name)}</span></> : "Далее · Итоги тренировки"}</p>}
+      <button type="button" className="btn-primary" onClick={complete}><IconCheck/>{last?"К итогам":"Подход готов"}</button>
+    </div>
+  </section>;
+}
 
-          <div className="dock">
-            {error && <p className="error">{error}</p>}
-            <button type="button" className="btn-primary" onClick={complete}>
-              Подход готов
-            </button>
-          </div>
-        </div>
-      )}
-
-      {resting && (
-        <div className="rest-host">
-          <div className="rest" role="dialog" aria-label="Отдых">
-            <div className="clock">{formatClock(left)}</div>
-            <p className="meta clamp" style={{ textAlign: "center" }}>
-              {nextLog ? nextLog.name : "Итог"}
-            </p>
-            <div className="rest-actions">
-              <button type="button" className="btn-ghost" onClick={() => diary.patchActive((s) => ({ ...s, restUntil: (s.restUntil ?? Date.now()) + 30000 }))}>
-                +30 с
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => diary.patchActive((s) => ({ ...s, restUntil: Math.max(Date.now(), (s.restUntil ?? Date.now()) - 15000) }))}
-              >
-                −15 с
-              </button>
-            </div>
-            <button type="button" className="btn-primary" onClick={() => diary.patchActive((s) => ({ ...s, restUntil: null }))}>
-              Дальше
-            </button>
-          </div>
-        </div>
-      )}
+function SetNumber({ caption, label, value, step = 1, onChange }: {
+  caption: string;
+  label: string;
+  value: number | null;
+  step?: number;
+  onChange: (n: number | null) => void;
+}) {
+  const id = useId();
+  const changeBy = (delta: number) => onChange(Math.max(0, Math.round(((value ?? 0) + delta) * 1000) / 1000));
+  return (
+    <div className="set-row">
+      <label htmlFor={id}>{caption}</label>
+      <div className="set-stepper">
+        <button type="button" aria-label={`${label}, меньше`} onClick={() => changeBy(-step)}>
+          −
+        </button>
+        <DecimalInput id={id} label={label} big value={value} onValue={onChange} />
+        <button type="button" aria-label={`${label}, больше`} onClick={() => changeBy(step)}>
+          +
+        </button>
+      </div>
     </div>
   );
 }
 
-function SideFields({
-  title,
-  reps,
-  rir,
-  time,
-  manual,
-  onReps,
-  onRir,
-}: {
-  title: string;
+function SideFields({ title, reps, otherReps, rir, time, manual, onReps, onRir, onCopy }: {
+  title?: "Левая" | "Правая";
+  onCopy?: () => void;
   reps: number | null;
+  otherReps?: number | null;
   rir: number | null;
   time: boolean;
   manual: boolean;
   onReps: (n: number | null) => void;
   onRir: (n: number) => void;
 }) {
+  const unit = time ? "Секунды" : "Повторы";
+  const fields = (
+    <>
+      <SetNumber caption={unit} label={title ? `${title}: ${unit.toLowerCase()}` : unit} value={reps} onChange={onReps} />
+      {!manual && (
+        <div className="set-row">
+          <span>Запас</span>
+          <RirPicker label={title ? `Запас, ${title}` : "Запас"} value={rir} onChange={onRir} />
+        </div>
+      )}
+    </>
+  );
+
+  if (!title) return <div className="set-fields">{fields}</div>;
   return (
     <fieldset className="side">
-      <legend>{title}</legend>
-      <div className="weight-row">
-        <button type="button" className="round" aria-label={`${title}: меньше`} onClick={() => onReps(Math.max(0, (reps ?? 0) - 1))}>
-          −
-        </button>
-        <DecimalInput label={`${title}: ${time ? "секунды" : "повторы"}`} big value={reps} onValue={onReps} />
-        <button type="button" className="round" aria-label={`${title}: больше`} onClick={() => onReps((reps ?? 0) + 1)}>
-          +
-        </button>
-      </div>
-      {!manual && <>
-        <label className="lbl">Запас</label>
-        <RirPicker label={"Запас, " + title} value={rir} onChange={onRir} />
-      </>}
+      <legend>
+        <span className={title === "Левая" ? "side-left" : "side-right"} aria-hidden="true" />
+        {title}
+      </legend>
+      {onCopy && <button type="button" className="side-copy" onClick={onCopy}
+        aria-label="Как слева. Скопировать значения для правой стороны">Как слева</button>}
+      {reps != null && otherReps != null && reps < otherReps && (
+        <span className="side-diff">На {formatNum(otherReps - reps)} {time ? "с" : "повт."} меньше</span>
+      )}
+      {fields}
     </fieldset>
   );
-}
-
-function formatClock(ms: number): string {
-  const total = Math.ceil(ms / 1000);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
 function Review({ session }: { session: Session }) {
@@ -361,14 +273,19 @@ function Review({ session }: { session: Session }) {
   const decisions = session.exercises.map((log) => decisionForSessionLog(session, log, history, diary.program!));
   const [weights, setWeights] = useState<Record<string, number | null>>({});
 
-  const [note, setNote] = useState(session.note);
+  const note = session.note;
+  const count = recorded(session);
+  const untouched = session.exercises.filter(l=> !l.sets.some(s=>l.unilateral ? s.left.reps!=null || s.right.reps!=null : s.reps!=null));
+  const advances = diary.program?.workouts[diary.program.nextIndex]?.id === session.workoutId;
 
   return (
-    <div>
-      <TopBar title="Итог" onBack={() => diary.patchActive((s) => ({ ...s, reviewing: false }))} />
+    <div className="review">
+      <TopBar title="Итоги" onBack={() => diary.patchActive((s) => ({ ...s, reviewing: false }))} />
       <h1 className="display">{session.workoutName}</h1>
+      <p className="meta">Записано {count} из {session.queue.length} подходов</p>
+      {count < session.queue.length && <p className="hint">{advances ? "После сохранения откроется следующая тренировка. " : ""}План для незавершённых упражнений останется прежним.</p>}
       {session.deloadApplied && <p className="meta">Разгрузка. План не меняется.</p>}
-      {session.exercises.map((log, index) => (
+      {session.exercises.map((log, index) => !untouched.includes(log) && (
         <ReviewRow
           key={log.slotId}
           log={log}
@@ -379,10 +296,14 @@ function Review({ session }: { session: Session }) {
           onWeight={(n) => setWeights((cur) => ({ ...cur, [log.slotId]: n }))}
         />
       ))}
+      {untouched.length>0 && <details className="fold">
+        <summary>Без записей · {untouched.length}</summary>
+        {untouched.map(l=><p key={l.slotId} className="hint">{briefName(l.name)}</p>)}
+      </details>}
       <label className="lbl" htmlFor="session-note">
         Заметка
       </label>
-      <textarea id="session-note" className="area" value={note} onChange={(e) => setNote(e.target.value)} />
+      <textarea id="session-note" className="area" value={note} onChange={(e) => { const value = e.target.value; diary.patchActive(s=>({...s,note:value})); }} />
       <div className="dock">
         <button
           type="button"
@@ -395,7 +316,7 @@ function Review({ session }: { session: Session }) {
             nav.go({ name: "home", toast: true });
           }}
         >
-          Сохранить
+          Сохранить тренировку
         </button>
       </div>
     </div>
@@ -419,7 +340,7 @@ function ReviewRow({
 }) {
   if (manualEntry(log.contentKey)) return (
     <article className="card"><h2>{log.name}</h2>
-      <p className="hint">{formatLogSummary(log) || "Нет записей"}</p>
+      <p className="hint">{summary(log) || "Нет записей"}</p>
       <p className="hint">{decision.reason}</p>
     </article>
   );
@@ -427,21 +348,19 @@ function ReviewRow({
   return (
     <article className="card">
       <h2>{log.name}</h2>
-      {worked ? <Tag tag={decision.tag} /> : <p className="meta">Нет полностью записанных подходов</p>}
+      {worked ? <><p className="hint">{summary(log)}</p>{!locked && <Tag tag={decision.tag}/>}</> : <p className="meta">Подход заполнен частично · {summary(log)}</p>}
       {!locked && worked && <label className="check"><input type="checkbox" checked={log.techniqueStable === true} onChange={(e) => onTechnique(e.target.checked)} />Техника стабильна во всех подходах</label>}
-      {locked && <p className="hint">{decision.reason}</p>}
-      {worked && (
+      {locked && worked && <p className="hint">{decision.reason}</p>}
+      {worked && !locked && (
         <details className="fold">
-          <summary>Почему</summary>
+          <summary>{log.loadMode==="time"?"Как рассчитан план":weight==null ? (log.loadMode==="bodyweight" ? "Свой вес · Изменить" : log.loadMode==="assisted" ? "Указать противовес" : "Указать следующий вес") : (log.loadMode==="assisted" ? "Противовес · " : "Дальше · ")+kg(weight)}</summary>
           <div className="body">
             <p className="hint">{decision.reason}</p>
             {decision.suggestReduce && <p className="hint">Уже в следующем весе.</p>}
           </div>
-        </details>
-      )}
-      {!locked && worked && log.loadMode !== "time" && (
+      {log.loadMode !== "time" && (
         <>
-          <label className="lbl">Дальше</label>
+          <label className="lbl">{log.loadMode === "assisted"?"Следующий противовес, кг":"Следующий вес, кг"}</label>
           <div className="weight-row">
             <button type="button" className="round" aria-label="Меньше" onClick={() => onWeight(Math.max(0, (weight ?? 0) - (log.increment || 1)))}>
               −
@@ -455,8 +374,10 @@ function ReviewRow({
       )}
       {decision.suggestAddWeight && decision.addWeightTo != null && !locked && (
         <button type="button" className="text-btn" onClick={() => onWeight(decision.addWeightTo)}>
-          Поставить {formatNum(decision.addWeightTo)}
+          Выбрать {formatNum(decision.addWeightTo)} кг
         </button>
+      )}
+        </details>
       )}
     </article>
   );

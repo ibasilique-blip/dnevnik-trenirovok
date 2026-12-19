@@ -69,3 +69,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <https://unlicense.org>
 ```
+
+## Golos Text
+
+Golos Text by The Golos Text Project Authors, SIL Open Font License 1.1. Supplied in public/fonts with its license. Source https://github.com/google/fonts/tree/main/ofl/golostext.

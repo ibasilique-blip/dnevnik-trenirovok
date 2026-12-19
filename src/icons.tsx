@@ -66,3 +66,18 @@ export const IconClose = (p: Props) => (
 export function IconCatalog(props: Props) {
   return <Svg {...props}><path d="M4 4v16M9 4v16M14 5l5 14M3 20h7M17 20l4-1" /></Svg>;
 }
+
+export function Mark() {
+  return <svg width="36" height="30" viewBox="0 0 36 30" fill="currentColor" aria-hidden="true">
+    <g transform="rotate(24 18 15)">{[8,18,28].map(x => <ellipse key={x} cx={x} cy="15" rx="5.8" ry="13.5" stroke="var(--bg)" strokeWidth="2.4" />)}</g>
+  </svg>;
+}
+export const IconLift = (p:Props) => <Svg {...p}><path d="M2 10v4m3-8v12m3-9v6m8-6v6m3-9v12m3-8v4M8 12h8"/></Svg>;
+export const IconTune = (p:Props) => <Svg {...p}><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></Svg>;
+export const IconPlot = (p:Props) => <Svg {...p}><path d="M4 20v-6m5 6V8m6 12V4m5 16v-9" strokeWidth="2.5"/></Svg>;
+export const IconBook = (p:Props) => <Svg {...p}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></Svg>;
+export const IconHistory = (p:Props) => <Svg {...p}><path d="M3 10a9 9 0 1 1 .9 6M3 5v5h5M12 7.5V12l3.5 2"/></Svg>;
+export const IconEdit = (p:Props) => <Svg {...p}><path d="m4 16 12-12a2.7 2.7 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></Svg>;
+export const IconTime = (p:Props) => <Svg {...p}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></Svg>;
+export const IconPlay = (p:Props) => <Svg {...p}><path d="M6 4.8Q6 3 7.6 4L20 11q1.7 1 0 2L7.6 20Q6 21 6 19.2z" fill="currentColor" stroke="none"/></Svg>;
+export const IconList = (p:Props) => <Svg {...p}><path d="M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></Svg>;

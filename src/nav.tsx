@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
 export type Route =
-  | { name: "home"; toast?: boolean }
+  | { name: "home"; toast?: boolean; workoutId?: string }
   | { name: "workout"; workoutId: string }
   | { name: "detail"; workoutId: string; slotId: string }
   | { name: "libraryDetail"; libraryId: string; workoutId?: string }
