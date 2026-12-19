@@ -118,8 +118,8 @@ function MatchFields({ draft, count, setCount, times, setTime }: {
   </div>;
 }
 
-export function LoadEditor({ row, initialDay, initialKind = "squash", close, saveLoad, deleteLoad }: LoadActions & {
-  row?: LoadRow; initialDay: string; initialKind?: SportKind; close: (savedDate?: string) => void;
+export function LoadEditor({ row, asOf, initialDay, initialKind = "squash", close, saveLoad, deleteLoad }: LoadActions & {
+  row?: LoadRow; asOf?: string; initialDay: string; initialKind?: SportKind; close: (savedDate?: string) => void;
 }) {
   const [kind, setKind] = useState<LoadEntry["kind"]>(row?.kind ?? initialKind);
   const [date, setDate] = useState(row?.date ?? initialDay);
@@ -134,7 +134,7 @@ export function LoadEditor({ row, initialDay, initialKind = "squash", close, sav
   const [removing, setRemoving] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const gym = kind === "gym";
-  const today = localDay();
+  const today = asOf ?? localDay();
   const amount = draft ? draft.stats?.minutes ?? 0 : Number(minutes);
   const dayOK = isDayKey(date) && date <= today;
   const validTime = /^\d+$/.test(minutes) && amount > 0 && amount <= 1440;

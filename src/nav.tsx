@@ -10,7 +10,8 @@ export type Route =
   | { name: "session" }
   | { name: "history" }
   | { name: "sessionDetail"; sessionId: string }
-  | { name: "progress" }
+  | { name: "progress"; date?: string }
+  | { name: "exercises" }
   | { name: "load"; date?: string }
   | { name: "chart"; slotId: string }
   | { name: "library"; workoutId?: string }

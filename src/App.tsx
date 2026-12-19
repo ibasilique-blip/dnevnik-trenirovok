@@ -7,7 +7,7 @@ import { LoadScreen } from "./screens/Load";
 import { HomeScreen } from "./screens/Home";
 import { WorkoutScreen } from "./screens/Workout";
 import { DetailScreen } from "./screens/Detail";
-import { ChartScreen, ProgressScreen } from "./screens/Progress";
+import { ChartScreen, ProgressScreen, ExerciseIndex } from "./screens/Progress";
 import { SettingsScreen } from "./screens/Settings";
 import { HistoryScreen, SessionDetailScreen } from "./screens/History";
 import { EditorScreen, SlotEditor } from "./screens/Editor";
@@ -76,6 +76,7 @@ export function App() {
           {route.name === "history" && <HistoryScreen />}
           {route.name === "sessionDetail" && <SessionDetailScreen sessionId={route.sessionId} />}
           {route.name === "progress" && <ProgressScreen />}
+          {route.name === "exercises" && <ExerciseIndex />}
           {route.name === "chart" && <ChartScreen slotId={route.slotId} />}
           {(route.name === "library" || route.name === "libraryDetail") && (
             <Suspense fallback={<p className="empty">Открываем каталог…</p>}>

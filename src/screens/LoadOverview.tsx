@@ -84,10 +84,13 @@ export interface LoadViewProps extends LoadActions {
   back?: () => void;
   initialDate?: string;
   demo?: ReactNode;
+  report?: (date:string)=>void;
+  asOf?: string;
 }
 
-export default function LoadOverview({ sessions, loadEntries, back, saveLoad, deleteLoad, initialDate, demo }: LoadViewProps) {
-  const today = useToday();
+export default function LoadOverview({ sessions, loadEntries, back, saveLoad, deleteLoad, initialDate, demo, report, asOf }: LoadViewProps) {
+  const deviceDay = useToday();
+  const today = asOf ?? deviceDay;
   const [anchor, setAnchor] = useState<string | null>(initialDate ?? null);
   const [selected, setSelected] = useState<string | null>(null);
   const [grouped, setGrouped] = useState(false);
@@ -110,6 +113,7 @@ export default function LoadOverview({ sessions, loadEntries, back, saveLoad, de
       {back && <button className="icon-btn" type="button" aria-label="Назад" onClick={back}><IconBack/></button>}
       <h1>Нагрузка</h1>
       {demo}
+      {report && <button type="button" className="text-btn" onClick={()=>report(current ? today : week.end)}>Отчёт</button>}
       <button className="icon-btn" type="button" aria-label="Как считаем нагрузку" onClick={() => setHelp(true)}>
         <svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.7" aria-hidden="true">
           <circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v2" />
@@ -163,7 +167,7 @@ export default function LoadOverview({ sessions, loadEntries, back, saveLoad, de
         </>}
       </section>
     </div>
-    {editor && <LoadEditor row={typeof editor === "string" ? undefined : editor} initialDay={initialDay}
+    {editor && <LoadEditor asOf={asOf} row={typeof editor === "string" ? undefined : editor} initialDay={initialDay}
       initialKind={typeof editor === "string" ? editor : undefined}
       saveLoad={saveLoad} deleteLoad={deleteLoad} close={date => {
         setEditor(null);

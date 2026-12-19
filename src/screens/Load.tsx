@@ -14,6 +14,7 @@ export function LoadScreen() {
   const nav = useNav();
   return <Suspense fallback={<p className="empty">Открываем неделю…</p>}>
     <LoadOverview sessions={sessions} loadEntries={loadEntries} back={nav.pop}
+      report={date=>nav.go({name:"progress",date})}
       saveLoad={saveLoad} deleteLoad={deleteLoad} initialDate={nav.route.name === "load" ? nav.route.date : undefined}/>
   </Suspense>;
 }

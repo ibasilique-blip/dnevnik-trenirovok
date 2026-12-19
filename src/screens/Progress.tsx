@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useDiary } from "../store";
 import { useNav, type Route } from "../nav";
 import type { ExerciseLog, LoadMode } from "../types";
@@ -7,6 +7,11 @@ import { TopBar } from "../parts";
 import { IconChevron } from "../icons";
 import { briefName, kg } from "../orientation";
 import "./records.css";
+import type { WindowSelection } from "./Insights";
+import { useToday } from "./LoadEntry";
+
+const Insights = lazy(() => import("./Insights"));
+const selection = new WeakMap<Route, WindowSelection>();
 
 type Mode = "weight" | "e1rm" | "volume" | "reps" | "sides";
 const shortDate = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
@@ -36,6 +41,24 @@ function result(log: ExerciseLog) {
 }
 
 export function ProgressScreen() {
+  const { program, sessions, loadEntries } = useDiary();
+  const nav = useNav();
+  const today = useToday();
+  const initial = selection.get(nav.route) ?? {
+    mode: "week" as const, anchor: nav.route.name === "progress" ? nav.route.date ?? null : null,
+  };
+  return <Suspense fallback={<p className="empty">Собираем отчёт…</p>}>
+    <Insights data={{program:program!, sessions, entries:loadEntries, today}} key={nav.route.name === "progress" ? nav.route.date : undefined}
+      initial={initial} remember={value=>selection.set(nav.route,value)} links={{
+        archive:()=>nav.push({name:"exercises"}),
+        chart:slotId=>nav.push({name:"chart",slotId}),
+        calendar:date=>nav.push({name:"load",date}),
+        session:sessionId=>nav.push({name:"sessionDetail",sessionId}),
+      }}/>
+  </Suspense>;
+}
+
+export function ExerciseIndex() {
   const { program, sessions } = useDiary();
   const nav = useNav();
   const workouts = program!.workouts;
@@ -58,7 +81,7 @@ export function ProgressScreen() {
   const previous = done.find(s => s.workoutId === current.id);
   return (
     <div className="records">
-      <h1 className="display">Прогресс</h1>
+      <TopBar title="Графики упражнений" onBack={nav.pop}/>
       <p className="meta" aria-live="polite">{previous ?
         "Последняя запись — " + fullDate.format(previous.finishedAt ?? previous.startedAt) :
         done.length ? "Этой тренировки пока нет в истории." :
@@ -181,6 +204,7 @@ export function ChartScreen({ slotId }: { slotId: string }) {
       <TopBar title="Динамика" onBack={nav.pop} />
       <h1 className="session-name">{exercise?.name ?? "Упражнение"}</h1>
       {plan && <p className="hint">По плану · {plan}</p>}
+      <p className="hint">Здесь показана вся история, включая разгрузки и изменения заданий. Сопоставимые результаты смотри в разделе «Силовые».</p>
       {logs.some(row => row.log.name !== exercise?.name) && <p className="hint">История включает записи под прежним названием.</p>}
       {found && <button type="button" className="text-btn records-plan" onClick={() => nav.push({
         name: "detail", workoutId: found.workout.id, slotId,
